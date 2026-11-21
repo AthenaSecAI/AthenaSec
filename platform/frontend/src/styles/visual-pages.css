@@ -1,0 +1,15 @@
+/*
+  Visual mode, page by page. One file per page so each page's friendly
+  layout stays scoped to it; every rule inside starts with
+  :root[data-mode="visual"] .page[data-page="<slug>"].
+*/
+@import './visual-pages/cases.css';
+@import './visual-pages/incident.css';
+@import './visual-pages/approvals.css';
+@import './visual-pages/configuration.css';
+@import './visual-pages/settings.css';
+@import './visual-pages/profile.css';
+@import './visual-pages/user-management.css';
+@import './visual-pages/audit-logs.css';
+@import './visual-pages/response-policies.css';
+@import './visual-pages/service-panel.css';

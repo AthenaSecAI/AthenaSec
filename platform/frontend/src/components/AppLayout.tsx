@@ -6,6 +6,7 @@ import type { SearchNavigationState } from '../types/searchTypes'
 
 import AdminStateProvider from './AdminStateProvider'
 import LiveNotice from './LiveNotice'
+import AthenaGuide from './AthenaGuide'
 import Sidebar from './Sidebar'
 import SocStateProvider from './SocStateProvider'
 import TopBar from './TopBar'
@@ -180,6 +181,7 @@ function AppLayout({
               />
 
               <main id="main" className="main" tabIndex={-1} ref={mainRef} inert={pageLocked}>
+                <AthenaGuide />
                 {children}
               </main>
               <LiveNotice />

@@ -1,6 +1,7 @@
 import {
   useMemo,
   useState,
+  type CSSProperties,
   type ChangeEvent,
   type FormEvent,
 } from 'react'
@@ -19,7 +20,27 @@ import {
 } from '../data/configurationData'
 import { useLiveData } from '../api/liveDataContext'
 import { useAdminState } from '../hooks/useAdminState'
+import { useViewMode } from '../hooks/useViewMode'
 import { statusTone } from '../utils/statusTone'
+import VisualConfigurationCard from '../components/VisualConfigurationCard'
+
+// Everyday words for the choices (Visual mode)
+const PLAIN_DESTINATION: Record<string, string> = {
+  OpenSearch: 'A searchable store',
+  'Local File': 'A file on the server',
+  Syslog: 'The security log server',
+}
+const PLAIN_LOGGING_MODE: Record<string, string> = {
+  Realtime: 'Straight away',
+  Batch: 'In batches',
+  Manual: 'Only when asked',
+}
+const PLAIN_NOTIFY: Record<string, string> = {
+  'Email + In-App': 'Email and in the app',
+  'Email Only': 'Email only',
+  'In-App Only': 'In the app only',
+  Disabled: 'Do not tell me',
+}
 
 const { correlationWindowMinutes: windowLimits, criticalRiskThreshold: criticalLimits, retentionDays } =
   configurationLimits
@@ -32,6 +53,8 @@ function numberOf(value: string) {
 }
 
 function ConfigurationPage() {
+  const visual = useViewMode() === 'visual'
+
   // Live mode: the data comes from the backend
   const isLive = useLiveData().mode === 'live'
 
@@ -213,6 +236,341 @@ function ConfigurationPage() {
   const auditDays = numberOf(configuration.auditRetentionDays)
   const retentionValid =
     hotDays !== null && auditDays !== null && hotDays > 0 && auditDays >= hotDays
+
+  if (visual) {
+    const days = (value: string) => `${value || '?'} ${value === '1' ? 'day' : 'days'}`
+
+    return (
+      <section
+        className="page active"
+        data-page="configuration"
+        data-page-name="Configuration"
+        data-admin-only
+        data-search-page
+      >
+        <div className="headline">
+          <div>
+            <h1>Detection settings</h1>
+            <p className="sub">
+              These settings decide what Athena treats as a threat, how long she remembers it and who she tells.
+            </p>
+          </div>
+
+          <div className="headline-actions">
+            <span className={`pill ${statusTone(configurationState)}`} id="configState">
+              {configurationState === 'Saved' ? 'Saved' : configurationState === 'Draft' ? 'Not saved yet' : 'Needs a fix'}
+            </span>
+          </div>
+        </div>
+
+        <ul className="vhome-tiles vq-tiles" aria-label="Current detection settings">
+          <li style={{ '--i': 0 } as CSSProperties}>
+            <div className="vtile vq-tile-peach">
+              <strong className="vtile-value">{configuration.criticalRiskThreshold || '?'}</strong>
+              <span className="vtile-label">score out of 100 before a threat counts as critical</span>
+            </div>
+          </li>
+          <li style={{ '--i': 1 } as CSSProperties}>
+            <div className="vtile vq-tile-sky">
+              <strong className="vtile-value">
+                {configuration.correlationWindowMinutes || '?'}
+                <span className="vtile-total">min</span>
+              </strong>
+              <span className="vtile-label">window for joining related events into one threat</span>
+            </div>
+          </li>
+          <li style={{ '--i': 2 } as CSSProperties}>
+            <div className="vtile vq-tile-mint">
+              <strong className="vtile-value">{days(configuration.auditRetentionDays)}</strong>
+              <span className="vtile-label">how long the history of changes is kept</span>
+            </div>
+          </li>
+        </ul>
+
+        {pageMessage && (
+          <div className="notice" role="status">
+            {pageMessage}
+          </div>
+        )}
+
+        {validationError && (
+          <div className="notice" role="alert">
+            <strong>Something needs a fix</strong>
+            <p className="sub" style={{ marginTop: '6px' }}>
+              {validationError}
+            </p>
+          </div>
+        )}
+
+        <form onSubmit={saveConfiguration} noValidate className="vq-form">
+          <section className="vq-section" aria-labelledby="vqThreat">
+            <h2 id="vqThreat">What counts as a threat</h2>
+            <div className="vq-grid">
+              <VisualConfigurationCard
+                tint="peach"
+                question="How serious must a threat be before Athena treats it as critical?"
+                big={<>{configuration.criticalRiskThreshold || '?'}<span className="vq-unit"> out of 100</span></>}
+                note="Lower it and more threats are called critical. Raise it and only the worst ones are."
+              >
+                <label className="form-label" htmlFor="criticalRiskThreshold">Critical score</label>
+                <input
+                  className="field-input"
+                  id="criticalRiskThreshold"
+                  name="criticalRiskThreshold"
+                  autoComplete="off"
+                  type="number"
+                  min={criticalLimits.min}
+                  max={criticalLimits.max}
+                  value={configuration.criticalRiskThreshold}
+                  onChange={handleConfigurationChange}
+                />
+                <div
+                  className="vq-bar"
+                  role="img"
+                  aria-label={
+                    criticalValue === null
+                      ? 'Critical score not set'
+                      : `Critical score ${criticalValue} out of 100`
+                  }
+                >
+                  <span style={{ width: `${Math.min(100, Math.max(0, criticalValue ?? 0))}%` }} />
+                </div>
+                <p className="vq-hint">Pick a number from {criticalLimits.min} to {criticalLimits.max}.</p>
+              </VisualConfigurationCard>
+
+              <VisualConfigurationCard
+                tint="sky"
+                question="How close together must events be to count as one threat?"
+                big={<>{configuration.correlationWindowMinutes || '?'}<span className="vq-unit"> minutes</span></>}
+                note="Events from the same place inside this time are joined into one alert instead of many."
+              >
+                <label className="form-label" htmlFor="correlationWindowMinutes">Minutes apart</label>
+                <input
+                  className="field-input"
+                  id="correlationWindowMinutes"
+                  name="correlationWindowMinutes"
+                  autoComplete="off"
+                  type="number"
+                  min={windowLimits.min}
+                  max={windowLimits.max}
+                  value={configuration.correlationWindowMinutes}
+                  onChange={handleConfigurationChange}
+                />
+                <p className="vq-hint">Pick from {windowLimits.min} to {windowLimits.max} minutes.</p>
+              </VisualConfigurationCard>
+            </div>
+          </section>
+
+          <section className="vq-section" aria-labelledby="vqTell">
+            <h2 id="vqTell">Who Athena tells</h2>
+            <div className="vq-grid">
+              <VisualConfigurationCard
+                tint="sun"
+                question="How should Athena tell you about a critical threat?"
+                big={PLAIN_NOTIFY[configuration.criticalAlertNotification] ?? configuration.criticalAlertNotification}
+                note="This is only about critical threats. Pick the way you would like to hear."
+              >
+                <div className="vq-choices" role="group" aria-label="How to hear about critical threats">
+                  {notificationOptions.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className="vq-choice"
+                      aria-pressed={configuration.criticalAlertNotification === option}
+                      onClick={() => setField('criticalAlertNotification', option)}
+                    >
+                      {PLAIN_NOTIFY[option] ?? option}
+                    </button>
+                  ))}
+                </div>
+                <p className="vq-hint">
+                  {isLive
+                    ? 'Your choice is saved. Sending the messages is not connected yet.'
+                    : 'In this demo nothing is really sent.'}
+                </p>
+              </VisualConfigurationCard>
+            </div>
+          </section>
+
+          <section className="vq-section" aria-labelledby="vqKeep">
+            <h2 id="vqKeep">What Athena remembers</h2>
+            <div className="vq-grid">
+              <VisualConfigurationCard
+                tint="mint"
+                question="How long should recent records stay quick to open?"
+                big={days(configuration.hotStorageDays)}
+                note="Recent records open instantly. After this time they are filed away."
+              >
+                <label className="form-label" htmlFor="hotStorageDays">Days of quick access</label>
+                <input
+                  className="field-input"
+                  id="hotStorageDays"
+                  name="hotStorageDays"
+                  autoComplete="off"
+                  type="number"
+                  min={retentionDays.min}
+                  max={retentionDays.max}
+                  value={configuration.hotStorageDays}
+                  onChange={handleConfigurationChange}
+                />
+                <p className="vq-hint">Pick from {retentionDays.min} to {retentionDays.max} days.</p>
+              </VisualConfigurationCard>
+
+              <VisualConfigurationCard
+                tint="mint"
+                question="How long should the history of changes be kept?"
+                big={days(configuration.auditRetentionDays)}
+                note="It must be at least as long as the quick access time above."
+              >
+                <label className="form-label" htmlFor="auditRetentionDays">Days of history</label>
+                <input
+                  className="field-input"
+                  id="auditRetentionDays"
+                  name="auditRetentionDays"
+                  autoComplete="off"
+                  type="number"
+                  min={retentionDays.min}
+                  max={retentionDays.max}
+                  value={configuration.auditRetentionDays}
+                  onChange={handleConfigurationChange}
+                />
+                {retentionValid && hotDays !== null && auditDays !== null ? (
+                  <div
+                    className="vq-bar vq-bar-split"
+                    role="img"
+                    aria-label={`Quick access ${hotDays} days, history ${auditDays} days`}
+                  >
+                    <span style={{ flexGrow: hotDays }} />
+                    <span className="vq-bar-rest" style={{ flexGrow: auditDays - hotDays }} />
+                  </div>
+                ) : (
+                  <p className="vq-hint">Enter both numbers of days to see them side by side.</p>
+                )}
+              </VisualConfigurationCard>
+
+              <VisualConfigurationCard
+                tint="lilac"
+                question="Where should Athena keep her records?"
+                big={PLAIN_DESTINATION[configuration.loggingDestination] ?? configuration.loggingDestination}
+                note="This is the place security events and changes are sent."
+              >
+                <label className="form-label" htmlFor="loggingDestination">Keep records in</label>
+                <select
+                  className="select-input"
+                  id="loggingDestination"
+                  name="loggingDestination"
+                  autoComplete="off"
+                  value={configuration.loggingDestination}
+                  onChange={handleConfigurationChange}
+                >
+                  {destinationOptions.map((option) => (
+                    <option value={option} key={option}>
+                      {PLAIN_DESTINATION[option] ?? option}
+                    </option>
+                  ))}
+                </select>
+              </VisualConfigurationCard>
+
+              <VisualConfigurationCard
+                tint="lilac"
+                question="How quickly should records be sent there?"
+                big={PLAIN_LOGGING_MODE[configuration.loggingMode] ?? configuration.loggingMode}
+                note="Straight away is the freshest. Batches are tidier but a little behind."
+              >
+                <label className="form-label" htmlFor="loggingMode">Send records</label>
+                <select
+                  className="select-input"
+                  id="loggingMode"
+                  name="loggingMode"
+                  autoComplete="off"
+                  value={configuration.loggingMode}
+                  onChange={handleConfigurationChange}
+                >
+                  {modeOptions.map((option) => (
+                    <option value={option} key={option}>
+                      {PLAIN_LOGGING_MODE[option] ?? option}
+                    </option>
+                  ))}
+                </select>
+              </VisualConfigurationCard>
+            </div>
+          </section>
+
+          <section className="vq-section" aria-labelledby="vqWork">
+            <h2 id="vqWork">Your workspace</h2>
+            <div className="vq-grid">
+              <VisualConfigurationCard
+                tint="sky"
+                question="What is your organization called?"
+                big={configuration.organization || 'No name yet'}
+                note="This name is shown across the workspace."
+              >
+                <label className="form-label" htmlFor="organization">Organization name</label>
+                <input
+                  className="field-input"
+                  id="organization"
+                  name="organization"
+                  value={configuration.organization}
+                  onChange={handleConfigurationChange}
+                  autoComplete="off"
+                />
+              </VisualConfigurationCard>
+
+              <VisualConfigurationCard
+                tint="sky"
+                question="Is this the live system or a practice one?"
+                big={configuration.workspace}
+                note="Production is the real thing. The others are for trying things out."
+              >
+                <label className="form-label" htmlFor="workspace">Environment</label>
+                <select
+                  className="select-input"
+                  id="workspace"
+                  name="workspace"
+                  autoComplete="off"
+                  value={configuration.workspace}
+                  onChange={handleConfigurationChange}
+                >
+                  {environmentOptions.map((option) => (
+                    <option value={option} key={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </VisualConfigurationCard>
+            </div>
+          </section>
+
+          <div className="vq-save" id="configUnsaved">
+            <p className="vq-save-text">
+              {hasUnsavedChanges ? 'You have changes that are not saved yet. ' : ''}
+              Every change you save is written to the audit history, so there is always a record of who changed what.
+            </p>
+            <div className="vq-save-actions">
+              <button className="btn primary" type="submit" disabled={saving || !hasUnsavedChanges}>
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+              <button className="btn" type="button" onClick={cancelChanges} disabled={!hasUnsavedChanges}>
+                Discard
+              </button>
+              <button className="btn danger" type="button" onClick={restoreDefaults}>
+                Back to defaults
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <details className="vq-details">
+          <summary>More details</summary>
+          <p>
+            Technical names: correlation window (events grouped by source), critical risk threshold (score from
+            {' '}{criticalLimits.min} to {criticalLimits.max}), hot storage and audit retention (days), logging
+            destination and logging mode. The audit retention cannot be shorter than hot storage.
+          </p>
+        </details>
+      </section>
+    )
+  }
 
   return (
     <section

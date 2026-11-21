@@ -1,6 +1,8 @@
 import { useState } from 'react'
 
 import BrandMark from '../components/BrandMark'
+import ModeToggle from '../components/ModeToggle'
+import ThemeToggle from '../components/ThemeToggle'
 import { ROLE_LABELS } from '../data/appData'
 import {
   DEMO_ACCOUNTS,
@@ -50,7 +52,12 @@ function LoginPage({ onSignIn, demoMode }: LoginPageProps) {
           <span className="auth-wordmark">AthenaSec</span>
         </div>
 
+        {/* The name carved large behind the emblem, like the inscription over a temple door */}
+        <span className="login-inscription" aria-hidden="true">ATHENA</span>
+
         <div className="login-hero">
+          {/* The emblem: the medallion at the centre of the watching rings, with today's detections on them */}
+          <div className="login-emblem">
           <svg
             className="radar"
             width="400"
@@ -61,26 +68,27 @@ function LoginPage({ onSignIn, demoMode }: LoginPageProps) {
           >
             <defs>
               <radialGradient id="radarGlow" cx="0.5" cy="0.5" r="0.5">
-                <stop offset="0" stopColor="#292339" />
-                <stop offset="1" stopColor="#10131D" stopOpacity="0" />
+                <stop offset="0" style={{ stopColor: 'var(--radar-glow)' }} />
+                <stop offset="1" style={{ stopColor: 'var(--radar-glow)', stopOpacity: 0 }} />
               </radialGradient>
               <linearGradient id="radarWedge" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor="#986CF0" stopOpacity="0" />
-                <stop offset="1" stopColor="#986CF0" stopOpacity="0.45" />
+                <stop offset="0" style={{ stopColor: 'var(--color-accent)', stopOpacity: 0 }} />
+                <stop offset="1" style={{ stopColor: 'var(--color-accent)', stopOpacity: 0.4 }} />
               </linearGradient>
             </defs>
-            <circle cx="200" cy="200" r="190" fill="url(#radarGlow)" />
-            <circle className="radar-ring outer" cx="200" cy="200" r="180" />
+            <circle cx="200" cy="200" r="196" fill="url(#radarGlow)" />
+            <circle className="radar-rim" cx="200" cy="200" r="192" />
+            <g className="radar-ticks">
+              <circle cx="200" cy="200" r="192" />
+            </g>
+            <circle className="radar-ring outer" cx="200" cy="200" r="170" />
             <circle className="radar-ring" cx="200" cy="200" r="130" />
-            <circle className="radar-ring" cx="200" cy="200" r="80" />
-            <circle className="radar-ring" cx="200" cy="200" r="30" />
-            <path className="radar-axes" d="M200 20v360M20 200h360" />
             <g className="radar-sweep">
               <path
-                d="M200 200 L380 200 A180 180 0 0 0 327 73 Z"
+                d="M200 200 L370 200 A170 170 0 0 0 320 80 Z"
                 fill="url(#radarWedge)"
               />
-              <line className="radar-beam" x1="200" y1="200" x2="380" y2="200" />
+              <line className="radar-beam" x1="200" y1="200" x2="370" y2="200" />
             </g>
             {RADAR_BLIPS.map((blip) => (
               <g key={blip.id}>
@@ -100,18 +108,18 @@ function LoginPage({ onSignIn, demoMode }: LoginPageProps) {
                 )}
               </g>
             ))}
-            <circle className="radar-centre" cx="200" cy="200" r="5" />
           </svg>
+          <BrandMark size={200} className="login-emblem-mark" />
+          </div>
 
           <div className="login-pitch">
             <h1>
-              <span>Detect.</span> <span>Decide.</span>{' '}
-              <span className="accent">Contain.</span>
+              <span>Strategy</span> <span>beats</span>{' '}
+              <span className="accent">brute force.</span>
             </h1>
             <p>
-              Security monitoring and automated incident response for the
-              SOC, with an analyst in control of every decision that
-              matters.
+              AthenaSec watches every alert, weighs the risk and acts
+              inside your rules, with an analyst deciding what matters.
             </p>
           </div>
         </div>
@@ -130,6 +138,11 @@ function LoginPage({ onSignIn, demoMode }: LoginPageProps) {
       </section>
 
       <main className="auth-panel" aria-labelledby="loginTitle">
+        <div className="auth-display">
+          <ModeToggle />
+          <ThemeToggle />
+        </div>
+
         <div className="auth-panel-inner">
           <h2 className="auth-title" id="loginTitle">
             Sign in to the SOC console

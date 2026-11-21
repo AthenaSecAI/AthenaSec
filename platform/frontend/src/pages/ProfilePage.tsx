@@ -35,12 +35,15 @@ const ACTIVITY_LABELS: Record<string, string> = {
 
 type Activity = { label: string; time: string }
 import { statusTone } from '../utils/statusTone'
+import { useViewMode } from '../hooks/useViewMode'
+import { initialsOf } from '../utils/initials'
 
 function ProfilePage({
   userName = 'Current User',
   userEmail = 'user@athenasec.com',
   role = 'Analyst',
 }: ProfilePageProps) {
+  const visual = useViewMode() === 'visual'
   const initialProfile: ProfileValues = {
     displayName: userName,
     email: userEmail,
@@ -263,6 +266,267 @@ function ProfilePage({
 
     setPageMessage(
       'Original profile values restored. Save to keep these changes.',
+    )
+  }
+
+  if (visual) {
+    const roleWords =
+      role === 'Administrator'
+        ? 'Administrator: you look after the settings and the people'
+        : 'Analyst: you look into threats and keep things safe'
+
+    return (
+      <section
+        className="page active"
+        data-page="profile"
+        data-page-name="Profile"
+        data-search-page
+      >
+        <div className="headline">
+          <div>
+            <h1>Your account</h1>
+            <p className="sub">Who you are in AthenaSec and how to reach you.</p>
+          </div>
+
+          <div className="headline-actions">
+            <span className={`pill ${statusTone(profileState)}`}>
+              {profileState === 'Saved' ? 'Saved' : profileState === 'Draft' ? 'Not saved yet' : 'Needs a fix'}
+            </span>
+          </div>
+        </div>
+
+        <section className="vp-card" aria-label="Your account" id="profileAccount">
+          <span className="vp-avatar" aria-hidden="true">{initialsOf(savedProfile.displayName)}</span>
+          <div className="vp-who">
+            <h2 className="vp-name">{savedProfile.displayName}</h2>
+            <p className="vp-role" id="profileRole">{roleWords}</p>
+            <p className="vp-mail">{savedProfile.email}</p>
+          </div>
+
+          <ul className="vp-facts">
+            <li>
+              <span className="vp-fact-label">How you sign in</span>
+              <strong>Your password, then a code</strong>
+            </li>
+            <li>
+              <span className="vp-fact-label">Two-step sign-in</span>
+              <strong>
+                <span className="pill ok">Yes, it is on</span>
+              </strong>
+            </li>
+            <li>
+              <span className="vp-fact-label">Account</span>
+              <strong>
+                <span className="pill ok">Active</span>
+              </strong>
+            </li>
+            <li>
+              <span className="vp-fact-label">Team</span>
+              <strong>{savedProfile.department}</strong>
+            </li>
+          </ul>
+        </section>
+
+        {pageMessage && (
+          <div className="notice" role="status">
+            {pageMessage}
+          </div>
+        )}
+
+        {validationError && (
+          <div className="notice" role="alert">
+            <strong>Something needs a fix</strong>
+            <p className="sub" style={{ marginTop: '6px' }}>
+              {validationError}
+            </p>
+          </div>
+        )}
+
+        <form className="vp-form" onSubmit={saveProfile} noValidate>
+          <h2>Your details</h2>
+          <p className="vp-hint">Your role and two-step sign-in can only be changed by an administrator.</p>
+
+          <div className="vp-fields">
+            <div className="vp-field">
+              <label className="form-label" htmlFor="profileName">Your name</label>
+              <input
+                className="field-input"
+                id="profileName"
+                name="displayName"
+                autoComplete="name"
+                value={profile.displayName}
+                onChange={handleProfileChange}
+              />
+            </div>
+
+            <div className="vp-field">
+              <label className="form-label" htmlFor="profileEmail">Email address</label>
+              <input
+                className="field-input"
+                id="profileEmail"
+                name="email"
+                type="email"
+                autoComplete="email"
+                spellCheck={false}
+                value={profile.email}
+                onChange={handleProfileChange}
+              />
+            </div>
+
+            <div className="vp-field">
+              <label className="form-label" htmlFor="profileDepartment">Your team</label>
+              <input
+                className="field-input"
+                id="profileDepartment"
+                name="department"
+                autoComplete="organization"
+                value={profile.department}
+                onChange={handleProfileChange}
+              />
+            </div>
+
+            <div className="vp-field">
+              <label className="form-label" htmlFor="profilePhone">Phone number</label>
+              <input
+                className="field-input"
+                id="profilePhone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                value={profile.phone}
+                onChange={handleProfileChange}
+              />
+            </div>
+
+            <div className="vp-field">
+              <label className="form-label" htmlFor="profileTimezone">Where you are (time zone)</label>
+              <select
+                className="select-input"
+                id="profileTimezone"
+                name="timezone"
+                autoComplete="off"
+                value={profile.timezone}
+                onChange={handleProfileChange}
+              >
+                {timezoneOptions.map((timezone) => (
+                  <option value={timezone} key={timezone}>
+                    {timezone}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="vp-actions">
+            <button className="btn primary" type="submit" disabled={!hasUnsavedChanges || saving}>
+              {saving ? 'Saving…' : 'Save my details'}
+            </button>
+            <button className="btn" type="button" disabled={!hasUnsavedChanges} onClick={cancelChanges}>
+              Discard
+            </button>
+            <button className="btn danger" type="button" onClick={restoreOriginalProfile}>
+              Back to the original
+            </button>
+          </div>
+          <p className="vp-hint">
+            {isLive ? 'Saved to your account.' : 'In this demo your details last until you leave the page.'}
+          </p>
+        </form>
+
+        {isLive && (
+          <section className="vp-form" data-section="change-password" aria-labelledby="vpPassword">
+            <h2 id="vpPassword">Change your password</h2>
+            <p className="vp-hint">At least 14 characters. Your two-step sign-in keeps working.</p>
+
+            <form onSubmit={changePassword}>
+              <div className="vp-fields">
+                <div className="vp-field">
+                  <label className="form-label" htmlFor="currentPassword">Current password</label>
+                  <input
+                    className="field-input"
+                    id="currentPassword"
+                    type="password"
+                    autoComplete="current-password"
+                    value={passwords.current}
+                    onChange={(event) => setPasswords((current) => ({ ...current, current: event.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="vp-field">
+                  <label className="form-label" htmlFor="newPassword">New password</label>
+                  <input
+                    className="field-input"
+                    id="newPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    value={passwords.next}
+                    onChange={(event) => setPasswords((current) => ({ ...current, next: event.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="vp-field">
+                  <label className="form-label" htmlFor="confirmPassword">Type the new password again</label>
+                  <input
+                    className="field-input"
+                    id="confirmPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    value={passwords.confirm}
+                    onChange={(event) => setPasswords((current) => ({ ...current, confirm: event.target.value }))}
+                    required
+                  />
+                </div>
+              </div>
+
+              {passwordMessage && (
+                <div className="notice" role="status" data-field="passwordMessage">{passwordMessage}</div>
+              )}
+
+              <div className="vp-actions">
+                <button className="btn primary" type="submit" disabled={changingPassword}>
+                  {changingPassword ? 'Changing…' : 'Change password'}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        <section className="vp-form" aria-labelledby="vpRecent">
+          <h2 id="vpRecent">Recent sign-ins</h2>
+          {isLive ? (
+            <>
+              {activity === null && <p className="vp-hint">Loading…</p>}
+              {activity?.length === 0 && <p className="vp-hint">No sign-in activity recorded yet.</p>}
+              <ul className="vp-activity">
+                {activity?.map((entry, index) => (
+                  <li key={`${entry.time}-${index}`}>
+                    <strong>{entry.label}</strong>
+                    <span>{entry.time}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <>
+              <ul className="vp-activity">
+                <li><strong>Signed in with a code</strong><span>Today, 20:46</span></li>
+                <li><strong>Password accepted</strong><span>Today, 20:45</span></li>
+                <li><strong>Looked at your profile</strong><span>Yesterday, 18:32</span></li>
+              </ul>
+              <p className="vp-hint">These are sample entries in this demo.</p>
+            </>
+          )}
+        </section>
+
+        <details className="vq-details">
+          <summary>More details</summary>
+          <p>
+            Authenticated role: {role}. Authentication: password and MFA (multi-factor authentication). Session: active
+            in this browser. Device: web console. Time zone: {savedProfile.timezone}. Unsaved changes:{' '}
+            {hasUnsavedChanges ? 'yes' : 'no'}.
+          </p>
+        </details>
+      </section>
     )
   }
 

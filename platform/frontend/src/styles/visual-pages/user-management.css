@@ -1,0 +1,236 @@
+/* Visual mode: People (User Management). Scope every rule to :root[data-mode="visual"] .page[data-page="user-management"]. */
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vpeople-tiles {
+  margin-bottom: 20px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vtile {
+  min-height: 0;
+  height: 100%
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vtile-people { --tile-bg: var(--fun-lilac); --tile-ink: var(--fun-lilac-ink) }
+:root[data-mode="visual"] .page[data-page="user-management"] .vtile-twostep { --tile-bg: var(--fun-mint); --tile-ink: var(--fun-mint-ink) }
+:root[data-mode="visual"] .page[data-page="user-management"] .vtile-attention { --tile-bg: var(--fun-peach); --tile-ink: var(--fun-peach-ink) }
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vpeople-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vpeople-controls .field-input {
+  flex: 1 1 240px;
+  min-height: 44px;
+  border-radius: 999px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vpeople-controls .select-input {
+  flex: 0 1 220px;
+  min-height: 44px;
+  border-radius: 999px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vpeople-count {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vpeople-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 26px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-card-border);
+  transition: translate .45s var(--spring), rotate .45s var(--spring), box-shadow .45s var(--ease)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson:hover {
+  translate: 0 -5px;
+  rotate: -.4deg;
+  box-shadow: 0 22px 36px -26px rgba(14, 18, 32, 0.45)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson.is-missing {
+  border-color: var(--tone-danger-solid);
+  background: linear-gradient(180deg, var(--tone-danger-bg), var(--color-surface) 70%)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson.is-suspended .vperson-avatar,
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson.is-suspended .vperson-name {
+  opacity: .65
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  background: var(--fun-sky);
+  color: var(--fun-sky-ink)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vp-tone-0 { background: var(--fun-peach); color: var(--fun-peach-ink) }
+:root[data-mode="visual"] .page[data-page="user-management"] .vp-tone-1 { background: var(--fun-mint); color: var(--fun-mint-ink) }
+:root[data-mode="visual"] .page[data-page="user-management"] .vp-tone-2 { background: var(--fun-sky); color: var(--fun-sky-ink) }
+:root[data-mode="visual"] .page[data-page="user-management"] .vp-tone-3 { background: var(--fun-sun); color: var(--fun-sun-ink) }
+:root[data-mode="visual"] .page[data-page="user-management"] .vp-tone-4 { background: var(--fun-lilac); color: var(--fun-lilac-ink) }
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-who {
+  min-width: 0
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-name {
+  font-size: 18px;
+  line-height: 1.25;
+  overflow-wrap: anywhere
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-you {
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--color-accent-deep);
+  color: var(--color-on-accent);
+  vertical-align: middle
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-role {
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+  color: var(--color-text-muted)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-role strong {
+  color: var(--color-text-strong);
+  font-size: 14.5px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-email {
+  font-size: 14px;
+  color: var(--color-text);
+  overflow-wrap: anywhere
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-badge {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--tone-neutral-bg);
+  color: var(--tone-neutral-fg)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-badge.on,
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-badge.active {
+  background: var(--tone-ok-bg);
+  color: var(--tone-ok-fg)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-badge.off {
+  background: var(--tone-danger-solid);
+  color: var(--color-on-accent)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-last {
+  font-size: 13.5px;
+  color: var(--color-text-muted)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 4px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-actions .btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  transition: translate .35s var(--spring)
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-actions .btn:hover {
+  translate: 0 -2px
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-manage {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vperson-manage::after {
+  content: "Manage"
+}
+
+:root[data-mode="visual"] .page[data-page="user-management"] .vpeople-empty {
+  border-radius: 26px
+}
+
+@media (max-width: 700px) {
+  :root[data-mode="visual"] .page[data-page="user-management"] .vpeople-controls .select-input {
+    flex: 1 1 100%
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-mode="visual"] .page[data-page="user-management"] .vperson {
+    animation: tile-in .6s var(--spring) both;
+    animation-delay: calc(var(--i, 0) * 50ms)
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-mode="visual"] .page[data-page="user-management"] .vperson,
+  :root[data-mode="visual"] .page[data-page="user-management"] .vperson-actions .btn {
+    transition: none
+  }
+
+  :root[data-mode="visual"] .page[data-page="user-management"] .vperson:hover,
+  :root[data-mode="visual"] .page[data-page="user-management"] .vperson-actions .btn:hover {
+    translate: none;
+    rotate: none
+  }
+}

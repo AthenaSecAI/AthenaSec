@@ -24,6 +24,8 @@ import { useSocState } from '../hooks/useSocState'
 import { initialsOf } from '../utils/initials'
 
 import BrandMark from './BrandMark'
+import ModeToggle from './ModeToggle'
+import ThemeToggle from './ThemeToggle'
 
 // Cortex execution controls must be authorized, confirmed and audited by the backend.
 // The existing /api/v1/runtime/control endpoint needs a secret operator key;
@@ -514,6 +516,11 @@ function TopBar({
               )}
             </div>
           )}
+        </div>
+
+        <div className="topbar-display">
+          <ModeToggle className="topbar-mode" />
+          <ThemeToggle />
         </div>
       </div>
 

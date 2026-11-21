@@ -17,10 +17,13 @@ import IdText from '../components/IdText'
 import IssuedCredentialsModal from '../components/IssuedCredentialsModal'
 import OverflowMenu from '../components/OverflowMenu'
 import TableScroll from '../components/TableScroll'
+import VisualPeopleGrid from '../components/VisualPeopleGrid'
 import { accessReview, accountHealth } from '../data/statusSummary'
 import { emptyUserForm } from '../data/userManagementData'
+import { matchesShow, type PeopleShow } from '../data/visualPeopleData'
 import { useAdminState } from '../hooks/useAdminState'
 import { useDialog } from '../hooks/useDialog'
+import { useViewMode } from '../hooks/useViewMode'
 import { statusTone } from '../utils/statusTone'
 
 const SELF_ACTION_REASON =
@@ -58,6 +61,10 @@ function UserManagementPage() {
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
 
+  // Visual mode: one friendly filter instead of the role and status pair
+  const visual = useViewMode() === 'visual'
+  const [show, setShow] = useState<PeopleShow>('all')
+
   const [selectedUser, setSelectedUser] =
     useState<UserRecord | null>(null)
 
@@ -90,6 +97,11 @@ function UserManagementPage() {
         user.department.toLowerCase().includes(normalizedQuery) ||
         user.phone.toLowerCase().includes(normalizedQuery)
 
+      // Visual mode filters with `show` instead (see VisualPeopleGrid)
+      if (visual) {
+        return matchesSearch && matchesShow(user, show)
+      }
+
       const matchesRole =
         roleFilter === 'all' || user.role === roleFilter
 
@@ -99,7 +111,7 @@ function UserManagementPage() {
 
       return matchesSearch && matchesRole && matchesStatus
     })
-  }, [users, searchQuery, roleFilter, statusFilter])
+  }, [users, searchQuery, roleFilter, statusFilter, visual, show])
 
   const health = accountHealth(users)
   const reviewUsers = accessReview(users)
@@ -108,6 +120,7 @@ function UserManagementPage() {
     setSearchQuery('')
     setRoleFilter('all')
     setStatusFilter('all')
+    setShow('all')
   }
 
   function closeModal() {
@@ -487,6 +500,47 @@ function UserManagementPage() {
       data-admin-only
       data-search-page
     >
+      {visual ? (
+        <>
+          <div className="headline">
+            <div>
+              <h1>People</h1>
+              <p className="sub">Who can sign in, and whether their account is safe.</p>
+            </div>
+
+            <button className="btn primary" type="button" onClick={openAddModal}>
+              + Add a person
+            </button>
+          </div>
+
+          {pageMessage && (
+            <div className="notice" role="status">
+              {pageMessage}
+            </div>
+          )}
+
+          <VisualPeopleGrid
+            users={users}
+            shown={visibleUsers}
+            query={searchQuery}
+            show={show}
+            isLive={isLive}
+            selfReason={SELF_ACTION_REASON}
+            isSelf={isCurrentUser}
+            onQuery={setSearchQuery}
+            onShow={setShow}
+            onReset={resetFilters}
+            onView={openViewModal}
+            onEdit={openEditModal}
+            onResetPassword={openResetPasswordModal}
+            onResetMfa={openResetMfaModal}
+            onRequireMfa={requireMfaFor}
+            onToggle={(user) => toggleUserStatus(user.id)}
+            onDelete={openDeleteModal}
+          />
+        </>
+      ) : (
+        <>
       <div className="headline">
         <div>
           <h1>User Management</h1>
@@ -897,6 +951,8 @@ function UserManagementPage() {
           </table>
         </TableScroll>
       </div>
+        </>
+      )}
 
       {(modalMode === 'add' ||
         modalMode === 'edit') &&

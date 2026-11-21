@@ -5,6 +5,8 @@ import ActionCatalogue from '../components/ActionCatalogue'
 import AttemptSimulator from '../components/AttemptSimulator'
 import PermissionsView from '../components/PermissionsView'
 import Tabs from '../components/Tabs'
+import VisualRulesView from '../components/VisualRulesView'
+import { useViewMode } from '../hooks/useViewMode'
 
 type View = 'permissions' | 'catalogue'
 
@@ -26,9 +28,41 @@ function ResponsePoliciesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const view: View = searchParams.get('view') === 'catalogue' ? 'catalogue' : 'permissions'
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
+  const visual = useViewMode() === 'visual'
 
   function selectView(next: View) {
     setSearchParams(next === 'permissions' ? {} : { view: next }, { replace: true })
+  }
+
+  if (visual) {
+    return (
+      <section
+        className="page active"
+        data-page="response-policies"
+        data-page-name="Response Policies"
+        data-admin-only
+        data-search-page
+      >
+        <div className="headline">
+          <div>
+            <h1>Rules for actions</h1>
+            <p className="sub" id="policySummary">
+              You decide what I can do on my own, what I must ask about first, and what I will never do.
+            </p>
+          </div>
+        </div>
+
+        <VisualRulesView />
+
+        <details className="vr-more" key={view} open={view === 'catalogue'}>
+          <summary>Everything I can do, and try an attempt</summary>
+          <div className="vr-more-body">
+            <ActionCatalogue />
+            <AttemptSimulator />
+          </div>
+        </details>
+      </section>
+    )
   }
 
   return (

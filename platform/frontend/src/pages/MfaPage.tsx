@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import BrandMark from '../components/BrandMark'
 import { ROLE_LABELS } from '../data/appData'
 import { DEMO_MFA_CODE } from '../data/loginData'
 import type { MfaPageProps } from '../types/mfaTypes'
@@ -114,6 +115,10 @@ function MfaPage({ onVerify, accountEmail, accountRole, demoMode }: MfaPageProps
     /* Reading order matches the layout at every width: identity panel, then the form. */
     <div className="auth-split mfa-split" id="mfaView">
       <section className="auth-brand mfa-brand" aria-label="Identity check">
+        <span className="login-inscription" aria-hidden="true">ATHENA</span>
+
+        {/* The seal: the medallion locked inside the turning rings */}
+        <div className="mfa-seal">
         <svg
           className="mfa-emblem"
           width="300"
@@ -129,16 +134,13 @@ function MfaPage({ onVerify, accountEmail, accountRole, demoMode }: MfaPageProps
           <g className="mfa-ring reverse">
             <circle className="mfa-ring-dots" cx="150" cy="150" r="112" />
           </g>
-          <path
-            className="mfa-shield"
-            d="M150 70 94 93v38c0 36 24 64 56 72 32-8 56-36 56-72V93L150 70z"
-          />
-          <path className="mfa-check" d="M126 136l16 16 32-34" />
         </svg>
+        <BrandMark size={170} className="mfa-seal-mark" />
+        </div>
 
         <div className="mfa-pitch">
           <h1>Prove it's you.</h1>
-          <p>A stolen password alone will never open the SOC console.</p>
+          <p>Only you hold the second key. A stolen password alone will never open the gate.</p>
         </div>
       </section>
 

@@ -1,0 +1,340 @@
+/* Visual mode: Health (Service Panel). Scope every rule to :root[data-mode="visual"] .page[data-page="service-panel"]. */
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .sp-refreshed {
+  display: none;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+/* Picture buttons */
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-picks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick {
+  --pick-bg: var(--fun-sky);
+  --pick-ink: var(--fun-sky-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 96px;
+  padding: 10px 8px;
+  border: 3px solid transparent;
+  border-radius: 24px;
+  background: var(--pick-bg);
+  color: var(--pick-ink);
+  font: inherit;
+  cursor: pointer;
+  transition: translate .4s var(--spring), rotate .4s var(--spring), border-color .2s;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick-ok { --pick-bg: var(--fun-mint); --pick-ink: var(--fun-mint-ink) }
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick-caution { --pick-bg: var(--fun-sun); --pick-ink: var(--fun-sun-ink) }
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick-danger { --pick-bg: var(--fun-peach); --pick-ink: var(--fun-peach-ink) }
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick:hover {
+  translate: 0 -4px;
+  rotate: -1deg;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick[aria-pressed="true"] {
+  border-color: var(--pick-ink);
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick:focus-visible,
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-details summary:focus-visible,
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-tech > summary:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick-icon {
+  font-size: 28px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick-label {
+  font-weight: 800;
+  font-size: 15px;
+  text-align: center;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick-note {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-message {
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--fun-sky);
+  color: var(--fun-sky-ink);
+  font-weight: 600;
+}
+
+/* Tiles */
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-tiles .vtile {
+  min-height: 0;
+  height: auto;
+  cursor: default;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vtile-good { --tile-bg: var(--fun-mint); --tile-ink: var(--fun-mint-ink) }
+:root[data-mode="visual"] .page[data-page="service-panel"] .vtile-look { --tile-bg: var(--fun-peach); --tile-ink: var(--fun-peach-ink) }
+:root[data-mode="visual"] .page[data-page="service-panel"] .vtile-check { --tile-bg: var(--fun-sky); --tile-ink: var(--fun-sky-ink); justify-content: center; align-items: flex-start }
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vtile-action-btn {
+  min-height: 44px;
+}
+
+/* Service cards */
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-card,
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-console {
+  --card-bg: var(--fun-mint);
+  --card-ink: var(--fun-mint-ink);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px 14px;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--card-bg);
+  color: var(--card-ink);
+  transition: translate .4s var(--spring), rotate .4s var(--spring);
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-warn { --card-bg: var(--fun-sun); --card-ink: var(--fun-sun-ink) }
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-bad { --card-bg: var(--fun-peach); --card-ink: var(--fun-peach-ink) }
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-card:hover {
+  translate: 0 -4px;
+  rotate: -.4deg;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-card-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 18px;
+  background: var(--fun-chip);
+  font-size: 26px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-card-text h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-card-text p,
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-console p {
+  margin: 4px 0 0;
+  line-height: 1.4;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-word {
+  font-weight: 800;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-card > .btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 44px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-console {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-console h2 {
+  margin: 0;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-console .btn {
+  min-height: 44px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-details {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-details dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-details dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-details dt {
+  font-weight: 700;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Calm list of healthy services */
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-healthy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-healthy li {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--fun-mint);
+  color: var(--fun-mint-ink);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-calm {
+  margin: 0;
+  padding: 18px 20px;
+  border-radius: 24px;
+  background: var(--fun-mint);
+  color: var(--fun-mint-ink);
+  font-weight: 700;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-actions {
+  display: flex;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-actions .btn {
+  min-height: 44px;
+}
+
+/* Machine meters */
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-meters ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-meters li {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-meter {
+  display: block;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--color-cell);
+  overflow: hidden;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--fun-mint-ink);
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-meter span.warn { background: var(--fun-sun-ink) }
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-meter span.bad { background: var(--fun-peach-ink) }
+
+/* Technical disclosure */
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-tech {
+  margin-bottom: 20px;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-tech > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  font-weight: 700;
+  color: var(--color-text-strong);
+  cursor: pointer;
+}
+
+:root[data-mode="visual"] .page[data-page="service-panel"] .vh-tech-body {
+  min-width: 0;
+  padding: 0 14px 16px;
+  overflow-x: auto;
+}
+
+@media (max-width: 800px) {
+  :root[data-mode="visual"] .page[data-page="service-panel"] .vh-picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root[data-mode="visual"] .page[data-page="service-panel"] .vh-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-mode="visual"] .page[data-page="service-panel"] .vh-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-mode="visual"] .page[data-page="service-panel"] .vh-meters li {
+    grid-template-columns: 76px minmax(0, 1fr) 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick,
+  :root[data-mode="visual"] .page[data-page="service-panel"] .vh-card {
+    transition: none;
+  }
+
+  :root[data-mode="visual"] .page[data-page="service-panel"] .vh-pick:hover,
+  :root[data-mode="visual"] .page[data-page="service-panel"] .vh-card:hover {
+    translate: none;
+    rotate: none;
+  }
+}

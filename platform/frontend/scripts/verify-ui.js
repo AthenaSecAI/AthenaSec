@@ -167,11 +167,23 @@ async function runChecks(page) {
   }, scope);
   const fieldsClear = list =>list.length > 0 && list.every(f => f.border >= 3 && (f.placeholder === null || f.placeholder >= 4.5));
 
-  // Signs in through the Demo mode panel and checks the role routing on the way.
-  async function login(r, wname, rname) {
+  /*
+    Opens a signed-out sign-in page. A remembered demo sign-in is saved again
+    once the app finishes checking for the backend, so wait for the app to
+    settle (sign-in form or the console) before clearing storage.
+  */
+  async function openSignedOut() {
     await page.goto(base + '/login');
+    await page.waitForSelector('#loginForm, .main', { state: 'attached' });
+    await page.waitForTimeout(150);
     await page.evaluate(() => localStorage.clear());
     await page.goto(base + '/login');
+    await page.waitForSelector('#loginForm');
+  }
+
+  // Signs in through the Demo mode panel and checks the role routing on the way.
+  async function login(r, wname, rname) {
+    await openSignedOut();
     const loginTitle = await page.title();
     await page.click(`.demo-account:has-text("${r.email}")`);
     const filled = await page.evaluate(() => ({ email: document.querySelector('#loginEmail').value, pw: document.querySelector('#loginPassword').value }));
@@ -182,6 +194,8 @@ async function runChecks(page) {
       const authFields = await fieldContrast('.auth-input');
       check(wname, 'a11y fields', 'the sign-in fields show their edge at 3:1 or more against the panel (WCAG 1.4.11) and their placeholders read at 4.5:1 or more', fieldsClear(authFields) && authFields.length === 2, JSON.stringify(authFields));
     }
+    // Demo sign-ins survive a reload only with "Keep me signed in" ticked, and the checks below reload pages
+    await page.check('#rememberMe');
     await page.click('.login-submit');
     await page.waitForURL('**/mfa');
     await page.waitForSelector('.mfa-account dd.mono');
@@ -477,7 +491,7 @@ async function runChecks(page) {
     await page.click(`.sidebar .side-item:has-text("${label}")`);
     await page.waitForTimeout(350);
   };
-  const sideBadge = label => page.evaluate(text => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === text)?.querySelector('.count')?.textContent ?? null, label);
+  const sideBadge = label => page.evaluate(text => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === text)?.querySelector('.count')?.textContent ?? null, label);
   const bellLabel = () => page.evaluate(() => document.querySelector('.icon-btn')?.getAttribute('aria-label'));
   const sideBadgeApr = () => sideBadge('Approvals');
 
@@ -613,24 +627,30 @@ async function runChecks(page) {
       .filter(el => /hidden|clip/.test(getComputedStyle(el).overflowY) || /hidden|clip/.test(getComputedStyle(el).overflowX))
       .map(el => el.id || el.className || el.tagName);
     const panels = [...document.querySelectorAll('.auth-split > *')].map(el => Math.round(el.getBoundingClientRect().height));
-    return { scrollHeight: doc.scrollHeight, viewport: window.innerHeight, clipped, panels };
+    // One continuous background: the .auth-split holds it, the two halves on it are see-through
+    const split = document.querySelector('.auth-split');
+    const half = sel => { const el = document.querySelector(sel); return el ? getComputedStyle(el).backgroundColor : 'missing'; };
+    return { scrollHeight: doc.scrollHeight, viewport: window.innerHeight, clipped, panels, splitHeight: Math.round(split.getBoundingClientRect().height), splitBg: getComputedStyle(split).backgroundImage !== 'none', brandBg: half('.auth-brand'), panelBg: half('.auth-panel') };
   });
   for (const [vw, vh] of [[1280, 720], [1366, 768], [1440, 900]]) {
     const size = `${vw}x${vh}`;
     await page.setViewportSize({ width: vw, height: vh });
-    await page.goto(base + '/login');
-    await page.evaluate(() => localStorage.clear());
-    await page.goto(base + '/login');
-    await page.waitForSelector('#loginForm');
+    await openSignedOut();
     await page.waitForTimeout(200);
     const loginFit = await scrollState();
-    check(size, 'one screen', `Login fits ${size} with no vertical scroll, panels one screen tall`, loginFit.scrollHeight <= loginFit.viewport && loginFit.panels.every(p => p === vh), JSON.stringify(loginFit));
+    // Now one continuous background instead of two panels: the whole sign-in page (.auth-split) is exactly one screen tall, and both halves sit on it without a fill of their own
+    const seeThrough = c => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
+    check(size, 'one screen', `Login fits ${size} with no vertical scroll, one continuous background exactly one screen tall (the brand side and the form side have no fill of their own)`, loginFit.scrollHeight <= loginFit.viewport && loginFit.splitHeight === vh && loginFit.splitBg && seeThrough(loginFit.brandBg) && seeThrough(loginFit.panelBg), JSON.stringify(loginFit));
+    // The radar is now inside the emblem with the medallion centred on it; the headline still sits beside the emblem
     const radarBeside = await page.evaluate(() => {
-      const radar = document.querySelector('.radar').getBoundingClientRect();
+      const emblem = document.querySelector('.login-emblem').getBoundingClientRect();
+      const radar = document.querySelector('.login-emblem svg.radar').getBoundingClientRect();
+      const mark = document.querySelector('.login-emblem .brand-mark').getBoundingClientRect();
       const headline = document.querySelector('.login-pitch h1').getBoundingClientRect();
-      return headline.left >= radar.right - 1 && headline.top < radar.bottom && headline.bottom > radar.top;
+      const centred = Math.abs((mark.left + mark.right) / 2 - (radar.left + radar.right) / 2) <= 2 && Math.abs((mark.top + mark.bottom) / 2 - (radar.top + radar.bottom) / 2) <= 2;
+      return { beside: headline.left >= emblem.right - 1 && headline.top < emblem.bottom && headline.bottom > emblem.top, centred, radarInside: radar.left >= emblem.left - 1 && radar.right <= emblem.right + 1, markInsideRadar: mark.width < radar.width && mark.width > 40, inscription: document.querySelector('.login-inscription')?.getAttribute('aria-hidden') === 'true' };
     });
-    check(size, 'one screen', `Login radar sits beside the headline at ${size}`, radarBeside);
+    check(size, 'one screen', `Login emblem (the radar with the medallion centred on it) sits beside the headline at ${size}, and the ATHENA inscription is decorative (aria-hidden)`, radarBeside.beside && radarBeside.centred && radarBeside.radarInside && radarBeside.markInsideRadar && radarBeside.inscription, JSON.stringify(radarBeside));
     // Derived from the runs (policy phase C3b: one approved isolation of 1 minute, one run)
     const loginStats = await page.evaluate(() => [...document.querySelectorAll('.login-stats li')].map(li => [...li.children].map(c => c.textContent.trim()).join(' ')));
     check(size, 'login stats', `Login figures follow the data at ${size}: "1 min from exploit detected to host isolated", "1 of 1 responses completed", "10 services monitored in one console"`, loginStats[0] === '1 min from exploit detected to host isolated' && loginStats[1] === '1 of 1 responses completed' && loginStats[2] === '10 services monitored in one console' && loginStats.length === 3, loginStats.join(' | '));
@@ -642,7 +662,8 @@ async function runChecks(page) {
     await page.waitForSelector('#mfaForm');
     await page.waitForTimeout(200);
     const mfaFit = await scrollState();
-    check(size, 'one screen', `MFA fits ${size} with no vertical scroll, panels one screen tall`, mfaFit.scrollHeight <= mfaFit.viewport && mfaFit.panels.every(p => p === vh), JSON.stringify(mfaFit));
+    // Same as Login: one continuous background, exactly one screen tall
+    check(size, 'one screen', `MFA fits ${size} with no vertical scroll, one continuous background exactly one screen tall (the identity side and the form side have no fill of their own)`, mfaFit.scrollHeight <= mfaFit.viewport && mfaFit.splitHeight === vh && mfaFit.splitBg && seeThrough(mfaFit.brandBg) && seeThrough(mfaFit.panelBg), JSON.stringify(mfaFit));
     if (vw === 1280) await page.screenshot({ path: out + `mfa-${size}.png` });
   }
 
@@ -700,10 +721,7 @@ async function runChecks(page) {
     await page.setViewportSize({ width: w, height: h });
 
     // ---------- Login (C5, I10) ----------
-    await page.goto(base + '/login');
-    await page.evaluate(() => localStorage.clear());
-    await page.goto(base + '/login');
-    await page.waitForSelector('#loginForm');
+    await openSignedOut();
     await page.waitForTimeout(250);
     await page.screenshot({ path: out + `login-${wname}.png`, fullPage: true });
 
@@ -914,6 +932,9 @@ async function runChecks(page) {
     check(wname, 'C6 MFA', '"Use a different account" returns to Login', page.url().endsWith('/login'), page.url());
 
     for (const [rname, r] of Object.entries(roles)) {
+      // A step that throws (a missing element, a timeout) is recorded as one failed "crash" check and the run goes on
+      // with the next role or width, so one broken step no longer hides everything after it.
+      try {
       await login(r, wname, rname);
 
       // ---------- Sidebar (C1-C3) ----------
@@ -925,9 +946,9 @@ async function runChecks(page) {
           toggleShown: getComputedStyle(t).display !== 'none',
           width: Math.round(s.width),
           title: document.querySelector('.sidebar .side-title')?.textContent.trim(),
-          links: [...document.querySelectorAll('.sidebar .side-item')].map(a => a.querySelector('.side-label')?.textContent.trim()),
+          links: [...document.querySelectorAll('.sidebar .side-item')].map(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim()),
           withIcon: [...document.querySelectorAll('.sidebar .side-item')].filter(a => a.querySelector('svg.side-icon path[d]')).length,
-          current: [...document.querySelectorAll('.sidebar .side-item[aria-current="page"]')].map(a => a.querySelector('.side-label')?.textContent.trim()),
+          current: [...document.querySelectorAll('.sidebar .side-item[aria-current="page"]')].map(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim()),
           // Measured with the drawer's visibility forced on so phones are checked too
           truncated: (() => {
             const s = document.querySelector('.sidebar');
@@ -981,10 +1002,10 @@ async function runChecks(page) {
       }
       if (rname === 'admin') {
         // One badge for the one service inventory: Service Panel counts every service that needs attention
-        const healthEntry = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].some(a => a.querySelector('.side-label')?.textContent.trim() === 'System Health'));
+        const healthEntry = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].some(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'System Health'));
         check(wname, 'I1 counts', 'there is no System Health entry (it is a tab of Service Panel), so the one badge sits on Service Panel', !healthEntry, String(healthEntry));
         const panel = sb.counts.find(c => c[0] === 'Service Panel')?.[1];
-        const panelLabel = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Service Panel')?.querySelector('.count')?.getAttribute('aria-label'));
+        const panelLabel = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Service Panel')?.querySelector('.count')?.getAttribute('aria-label'));
         check(wname, 'I1 counts', 'Service Panel badge = 2 (Ollama Runtime degraded, Wazuh Dashboard starting), labelled "2 services need attention"', panel === '2' && panelLabel === '2 services need attention', `${panel} / ${panelLabel}`);
       } else {
         const alerts = sb.counts.find(c => c[0] === 'Alerts')?.[1];
@@ -1104,6 +1125,8 @@ async function runChecks(page) {
 
       // Every notification opens a page this role can reach (no redirect to the dashboard)
       const reachable = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].map(a => a.getAttribute('href')));
+      // The bell's own count ("Notifications, 3 unread"): every listed notice should be one of them
+      const unread = Number(((await page.getAttribute('.icon-btn', 'aria-label')) ?? '').match(/(\d+) unread/)?.[1] ?? NaN);
       const notifCount = await (async () => {
         await page.click('.icon-btn');
         const n = await page.locator('.top-actions .dropdown .drop-item').count();
@@ -1470,7 +1493,7 @@ async function runChecks(page) {
           const t = el => el?.textContent.replace(/\s+/g, ' ').trim() ?? null;
           const tabs = [...document.querySelectorAll('[role="tab"]')];
           const selected = tabs.find(b => b.getAttribute('aria-selected') === 'true');
-          const badge = [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Service Panel')?.querySelector('.count')?.textContent.trim();
+          const badge = [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Service Panel')?.querySelector('.count')?.textContent.trim();
           return {
             title: t(document.querySelector('h1')),
             tabs: tabs.map(b => t(b)),
@@ -1567,7 +1590,7 @@ async function runChecks(page) {
           };
         });
         check(wname, 'service panel', 'Open console on MISP selects the MISP tab via ?view=misp without adding history', spConsole.url === '?view=misp' && /^MISP/.test(spConsole.selected) && spConsole.hist === histBefore, JSON.stringify([spConsole.url, spConsole.selected, histBefore, spConsole.hist]));
-        check(wname, 'service panel', 'MISP console: fixed origin, new-tab link with noopener, no iframe, Back/Reload/Home disabled', spConsole.origin === 'https://localhost:9445' && spConsole.href === 'https://localhost:9445' && spConsole.target === '_blank' && spConsole.rel === 'noopener noreferrer' && spConsole.iframes === 0 && spConsole.disabled === 'Back:true|Reload:true|Home:true', JSON.stringify(spConsole));
+        check(wname, 'service panel', 'MISP console: fixed origin, new-tab link with noopener, no iframe, Back/Reload/Home disabled', spConsole.origin === 'https://192.168.1.164:9445' && spConsole.href === 'https://192.168.1.164:9445' && spConsole.target === '_blank' && spConsole.rel === 'noopener noreferrer' && spConsole.iframes === 0 && spConsole.disabled === 'Back:true|Reload:true|Home:true', JSON.stringify(spConsole));
         check(wname, 'service panel', 'console view explains the self-signed certificate; heading has no red marker', /Self-signed certificate/.test(spConsole.notice) && spConsole.h2 === 'MISP console' && spConsole.marker === 'none', `${spConsole.notice} / ${spConsole.marker}`);
         // Deep link and unknown view fall back
         await page.goto(base + '/app/service-panel?view=cortex');
@@ -1882,7 +1905,7 @@ async function runChecks(page) {
         const healthLive = await page.evaluate(() => {
           const statuses = [...document.querySelectorAll('tbody tr[data-record-id]')].map(r => [...r.querySelectorAll('.pill')].map(p => p.textContent.trim()).find(s => ['Running', 'Starting', 'Degraded', 'Failed', 'Stopped', 'Unverified'].includes(s)));
           const flagged = statuses.filter(s => s !== 'Running');
-          const item = [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Service Panel');
+          const item = [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Service Panel');
           const summary = document.querySelector('#healthSummary')?.textContent.replace(/\s+/g, ' ').trim() ?? '';
           return { statuses, flagged: flagged.length, badge: Number(item?.querySelector('.count')?.textContent ?? 0), status: document.querySelector('.system-health-meter')?.getAttribute('aria-label'), summary, healthyOf: /^(\d+) of 10 services healthy/.exec(summary)?.[1] };
         });
@@ -2920,7 +2943,7 @@ async function runChecks(page) {
         await page.click('[data-decision-id="ALT-003"] button:has-text("Close alert")');
         await page.waitForTimeout(150);
         ds = await dashState();
-        const badge = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Alerts')?.querySelector('.count')?.textContent);
+        const badge = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Alerts')?.querySelector('.count')?.textContent);
         check(wname, 'actions', 'Close alert: queue, posture and sidebar badge update', ds.queue.join(',') === 'ALT-006,ALT-001' && ds.posture[1] === '2|Open alerts|of 6 today' && badge === '2', JSON.stringify({ queue: ds.queue, open: ds.posture[1], badge }));
 
         // Global search reads the same shared state
@@ -3184,7 +3207,7 @@ async function runChecks(page) {
         await page.waitForTimeout(150);
         if (isPhone) { await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
         const afterClose = await page.evaluate(() => ({
-          badge: [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Alerts')?.querySelector('.count')?.textContent,
+          badge: [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Alerts')?.querySelector('.count')?.textContent,
           decision: document.querySelector('.page.active .headline .segmented-option')?.textContent.replace(/\s+/g, ' ').trim(),
         }));
         check(wname, 'alerts', 'Close alert in the workspace updates the sidebar badge and view counts', afterClose.badge === '3' && afterClose.decision === 'Needs decision 3', JSON.stringify(afterClose));
@@ -3194,7 +3217,7 @@ async function runChecks(page) {
         const afterSecondClose = await page.evaluate(() => ({
           state: document.querySelector('.workspace .dash-path-meta .path-status')?.textContent.trim(),
           meter: document.querySelector('.system-health-meter')?.getAttribute('aria-label'),
-          badge: [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Alerts')?.querySelector('.count')?.textContent,
+          badge: [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Alerts')?.querySelector('.count')?.textContent,
         }));
         // ALT-001 and ALT-006 (critical, 3 each) still count: High
         check(wname, 'alerts', 'Close alert on ALT-002 in the workspace: Closed, badge 2, threat level High (ALT-001 and ALT-006 left)', afterSecondClose.state === 'Closed' && afterSecondClose.badge === '2' && afterSecondClose.meter === 'System status: Attention Required. 2 services need attention', JSON.stringify(afterSecondClose));
@@ -3350,7 +3373,7 @@ async function runChecks(page) {
         });
         await closeDrawer();
         cols = await board();
-        const caseBadge = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Case Management')?.querySelector('.count')?.textContent ?? '0');
+        const caseBadge = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Case Management')?.querySelector('.count')?.textContent ?? '0');
         check(wname, 'cases', 'Close case: card moves to Closed, sidebar badge 1, status Closed, updated "Just now", timeline entry', JSON.stringify(cols.map(c => c.ids)) === JSON.stringify([['CASE-007'], ['CASE-006', 'CASE-008']]) && caseBadge === '1' && closedDetail.status === 'Closed' && closedDetail.updated === 'Just now' && closedDetail.tl.includes('Closed by Analyst A'), JSON.stringify({ cols, caseBadge, closedDetail }));
         const caseResult = (await searchFor('CASE-006')).find(o => o.startsWith('CASE-006')) || '';
         check(wname, 'cases', 'global search shows CASE-006 as Closed', /· Closed ·/.test(caseResult), caseResult);
@@ -3366,7 +3389,7 @@ async function runChecks(page) {
         await page.click('.case-detail button:has-text("Reopen case")');
         await page.waitForTimeout(150);
         await closeDrawer();
-        const reopenedBadge = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Case Management')?.querySelector('.count')?.textContent);
+        const reopenedBadge = await page.evaluate(() => [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Case Management')?.querySelector('.count')?.textContent);
         check(wname, 'cases', 'Reopen case restores the board and the sidebar badge', JSON.stringify((await board()).map(c => c.ids)) === JSON.stringify([['CASE-006', 'CASE-007'], ['CASE-008']]) && reopenedBadge === '2', `${reopenedBadge}`);
 
         // Global search selects a case hidden by a filter
@@ -3594,7 +3617,7 @@ async function runChecks(page) {
         check(wname, 'approvals', 'heading, summary and views: "1 request is waiting for you. Nothing runs until a person approves it.", Waiting 1 and Decided 1', ap.h1 === 'Approvals' && ap.sub === '1 request is waiting for you. Nothing runs until a person approves it.' && ap.seg === 'Waiting 1:true | Decided 1:false', JSON.stringify([ap.h1, ap.sub, ap.seg]));
         const r2 = ap.rows[0] ?? {};
         check(wname, 'approvals', 'waiting row APR-002: action and target, alert and attack, policy and version, required role, risk and confidence, time left from the demo clock (13 min), state word, and a link to the alert', ap.rows.length === 1 && r2.id === 'APR-002' && r2.name === 'Block 203.0.113.45 for 30 min' && r2.route === 'ALT-001 · Brute Force SSH' && r2.meta === 'Response policy version 3 · needs a SOC analyst' && r2.outcome === 'Risk 77, confidence 0.88 · 13 min left' && r2.state === 'Waiting' && r2.link === '/app/alerts' && r2.linkText === 'Open ALT-001', JSON.stringify(r2));
-        const aprBadge = await page.evaluate(() => { const c = [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label')?.textContent.trim() === 'Approvals')?.querySelector('.count'); return [c?.textContent ?? null, c?.getAttribute('aria-label') ?? null]; });
+        const aprBadge = await page.evaluate(() => { const c = [...document.querySelectorAll('.sidebar .side-item')].find(a => a.querySelector('.side-label .visually-hidden')?.textContent.trim() === 'Approvals')?.querySelector('.count'); return [c?.textContent ?? null, c?.getAttribute('aria-label') ?? null]; });
         check(wname, 'approvals', 'sidebar badge: Approvals 1, labelled "1 request waiting for you"', aprBadge[0] === '1' && aprBadge[1] === '1 request waiting for you', aprBadge.join(' / '));
         await page.click('.page.active .headline .segmented-option:has-text("Decided")');
         await page.waitForTimeout(150);
@@ -4495,6 +4518,9 @@ async function runChecks(page) {
       }
       check(wname, 'I7 focus', `${rname}: keyboard-focused button shows 2px ring`, ring && /solid 2px/.test(ring.outline), JSON.stringify(ring));
       check(wname, 'I7 focus', `${rname}: focused input shows visible glow`, glow && /rgba\(232, 52, 76/.test(glow.shadow), JSON.stringify(glow));
+      } catch (e) {
+        check(wname, 'crash', `${rname}: a step threw and the rest of this role's checks at this width did not run`, false, String(e && e.message || e).slice(0, 600));
+      }
     }
   }
 

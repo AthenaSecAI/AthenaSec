@@ -9,6 +9,7 @@ import ResponsiveDetail from '../components/ResponsiveDetail'
 import RiskAssessment from '../components/RiskAssessment'
 import RiskRing from '../components/RiskRing'
 import Segmented from '../components/Segmented'
+import VisualApprovals from '../components/VisualApprovals'
 import { APPROVER_LABELS, ROLE_RANK } from '../data/agentPolicyData'
 import { alertEvidence } from '../data/alertDetailsData'
 import { approvalActionTitle } from '../data/approvalFlow'
@@ -17,6 +18,7 @@ import { useAssessments } from '../hooks/useAssessments'
 import { useResponseState } from '../hooks/useResponseState'
 import { useSearchSelection } from '../hooks/useSearchSelection'
 import { useSocState } from '../hooks/useSocState'
+import { useViewMode } from '../hooks/useViewMode'
 import type { ApprovalRecord } from '../types/approvalTypes'
 import type { DecisionRequest } from '../types/responseStateTypes'
 import type { SearchNavigationState } from '../types/searchTypes'
@@ -162,6 +164,7 @@ function ApprovalsPage() {
   const { approvals, tokens, facts, runs, running, refusals, now, actor, refusalFor, decide, announcement } =
     useResponseState()
   const { alerts } = useSocState()
+  const visual = useViewMode() === 'visual'
   // Risk breakdown per alert, from the policy formula
   const assessments = useAssessments()
 
@@ -252,6 +255,46 @@ function ApprovalsPage() {
     approvals.some((approval) => approval.decision === 'Approved' && !approval.executionId && !refusals[approval.id])
   const selectedRun = selected ? runs.find((run) => run.approvalId === selected.id) : undefined
   const selectedAlert = selected ? alertFor(selected) : undefined
+
+  if (visual) {
+    return (
+      <section
+        className="page active"
+        data-page="approvals"
+        data-page-name="Approvals"
+        data-search-page
+        data-executor={executorBusy ? 'busy' : 'idle'}
+      >
+        <div className="headline">
+          <div>
+            <h1>Waiting for you</h1>
+            <p className="sub" id="approvalsSummary">
+              {waiting.length === 0
+                ? 'Nothing needs a decision right now.'
+                : `${waitingForYou} ${waitingForYou === 1 ? 'request needs' : 'requests need'} your yes or no.`}{' '}
+              Athena never acts on these until a person says so.
+            </p>
+          </div>
+        </div>
+
+        <p className="visually-hidden" role="status" id="approvalsAnnouncement">
+          {announcement}
+        </p>
+
+        <VisualApprovals
+          waiting={waiting}
+          decided={decided}
+          selectedId={selectedId}
+          canDecide={canDecide}
+          stateWord={stateWord}
+          stageOf={stageOf}
+          onDecided={afterDecision}
+        />
+
+        <DemoModePanel />
+      </section>
+    )
+  }
 
   return (
     <section

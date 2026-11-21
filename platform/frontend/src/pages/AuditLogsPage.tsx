@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 
 import AuditRecordDetails from '../components/AuditRecordDetails'
 import AuditTamperPanel from '../components/AuditTamperPanel'
 import IdText from '../components/IdText'
 import ResponsiveDetail from '../components/ResponsiveDetail'
+import VisualHistoryTimeline from '../components/VisualHistoryTimeline'
+import { HISTORY_KIND } from '../data/visualHistoryData'
+import { useViewMode } from '../hooks/useViewMode'
 import { auditStorage } from '../data/adminDashboardData'
 import { AUDIT_EVENT_TYPE_NAMES, AUDIT_EVENT_TYPES } from '../data/auditEventTypes'
 import { AUDIT_CATEGORIES } from '../data/auditLogsData'
@@ -24,6 +27,7 @@ const timeOf = (timestamp: string) => timestamp.slice(11, 16)
 function AuditLogsPage() {
   // Live mode: the data comes from the backend
   const isLive = useLiveData().mode === 'live'
+  const visual = useViewMode() === 'visual'
 
   // This session's admin changes (newest first), then the stored log
   const { auditLogs, configuration, auditIntegrity, auditLinks, alteredAuditIds, tamperAudit, restoreAudit } =
@@ -207,6 +211,18 @@ function AuditLogsPage() {
     )
   }
 
+  const tamperPanel = (
+    <AuditTamperPanel
+      shownId={shown?.id ?? null}
+      alteredIds={alteredAuditIds}
+      integrity={auditIntegrity}
+      onAlter={tamperAudit}
+      onRestore={restoreAudit}
+    />
+  )
+
+  const problemCount = failedCount + deniedCount
+
   return (
     <section
       className="page active"
@@ -215,6 +231,172 @@ function AuditLogsPage() {
       data-admin-only
       data-search-page
     >
+      {visual ? (
+        <>
+          <div className="headline">
+            <div>
+              <h1>History</h1>
+              <p className="sub">
+                What happened and who did it, newest first. Nothing here can be changed.
+              </p>
+            </div>
+
+            <button className="btn" type="button" onClick={exportVisibleLogs}>
+              Save a copy
+            </button>
+          </div>
+
+          <ul className="vhome-tiles vhistory-tiles" aria-label="History in numbers">
+            <li style={{ '--i': 0 } as CSSProperties}>
+              <div className="vtile vtile-all">
+                <strong className="vtile-value">{auditLogs.length}</strong>
+                <span className="vtile-label">things recorded</span>
+              </div>
+            </li>
+            <li style={{ '--i': 1 } as CSSProperties}>
+              <div className="vtile vtile-done">
+                <strong className="vtile-value">{successCount}</strong>
+                <span className="vtile-label">went through fine</span>
+              </div>
+            </li>
+            <li style={{ '--i': 2 } as CSSProperties}>
+              <div className="vtile vtile-problem">
+                <strong className="vtile-value">{problemCount}</strong>
+                <span className="vtile-label">{problemCount === 1 ? 'was blocked or did not work' : 'were blocked or did not work'}</span>
+              </div>
+            </li>
+          </ul>
+
+          <p
+            className={`vhistory-integrity ${!auditIntegrity ? 'neutral' : auditIntegrity.status === 'intact' ? 'ok' : 'danger'}`}
+            role="status"
+            data-field="integrity"
+            data-state={auditIntegrity?.status ?? 'verifying'}
+            data-count={auditIntegrity?.count ?? ''}
+          >
+            {!auditIntegrity
+              ? 'Checking that nothing was changed…'
+              : auditIntegrity.status === 'intact'
+                ? `Nothing has been changed. All ${auditIntegrity.count} entries check out. Kept for ${configuration.auditRetentionDays} days.`
+                : 'Something was changed. An entry, or one before it, no longer matches what was first recorded. Restore it, or reset the demo.'}
+          </p>
+
+          {pageMessage && (
+            <div className="notice" role="status">
+              {pageMessage}
+            </div>
+          )}
+
+          <div className="vhistory-controls">
+            <input
+              className="field-input"
+              type="search"
+              name="auditSearch"
+              autoComplete="off"
+              aria-label="Search the history"
+              placeholder="Search the history"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
+
+            <select
+              className="select-input"
+              name="categoryFilter"
+              autoComplete="off"
+              aria-label="Kind of change"
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value)}
+            >
+              <option value="all">Show: everything</option>
+              {AUDIT_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  Show: {HISTORY_KIND[category].label}
+                </option>
+              ))}
+            </select>
+
+            <span className="vhistory-count" role="status">
+              {visibleLogs.length} shown
+            </span>
+          </div>
+
+          <details className="vhistory-filters">
+            <summary>More filters</summary>
+
+            <div className="vhistory-filter-row">
+              <select
+                className="select-input"
+                name="resultFilter"
+                autoComplete="off"
+                aria-label="Filter by result"
+                value={resultFilter}
+                onChange={(event) => setResultFilter(event.target.value)}
+              >
+                <option value="all">Any result</option>
+                <option value="Success">Done</option>
+                <option value="Failed">Did not work</option>
+                <option value="Denied">Blocked</option>
+              </select>
+
+              <select
+                className="select-input"
+                name="userFilter"
+                autoComplete="off"
+                aria-label="Filter by person"
+                value={userFilter}
+                onChange={(event) => setUserFilter(event.target.value)}
+              >
+                <option value="all">Anyone</option>
+                {uniqueUsers.map((user) => (
+                  <option value={user} key={user}>
+                    {user}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="select-input"
+                name="typeFilter"
+                autoComplete="off"
+                aria-label="Filter by event type"
+                value={typeFilter}
+                onChange={(event) => setTypeFilter(event.target.value)}
+              >
+                <option value="all">Any event type</option>
+                {AUDIT_EVENT_TYPES.map((type) => (
+                  <option value={type} key={type}>
+                    {AUDIT_EVENT_TYPE_NAMES[type]}
+                  </option>
+                ))}
+                <option value="none">No event type</option>
+              </select>
+
+              <button className="btn" type="button" onClick={resetFilters}>
+                Clear filters
+              </button>
+            </div>
+          </details>
+
+          {visibleLogs.length === 0 ? (
+            <div className="empty vhistory-empty">
+              <strong>Nothing matches that</strong>
+              <p className="sub">Try different words, or clear the filters.</p>
+              <button className="btn primary" type="button" onClick={resetFilters}>
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <VisualHistoryTimeline
+              logs={visibleLogs}
+              openId={selectedId}
+              links={auditLinks}
+              integrity={auditIntegrity}
+              onToggle={setSelectedId}
+            />
+          )}
+        </>
+      ) : (
+        <>
       <div className="headline">
         <div>
           <h1>Audit Logs</h1>
@@ -522,17 +704,19 @@ function AuditLogsPage() {
           </ResponsiveDetail>
         )}
       </div>
+        </>
+      )}
 
       {/* Demo only: it alters this tab's copy of a record; the backend's records cannot be changed */}
-      {!isLive && (
-        <AuditTamperPanel
-          shownId={shown?.id ?? null}
-          alteredIds={alteredAuditIds}
-          integrity={auditIntegrity}
-          onAlter={tamperAudit}
-          onRestore={restoreAudit}
-        />
-      )}
+      {!isLive &&
+        (visual ? (
+          <details className="vhistory-demo">
+            <summary>Demo tools</summary>
+            {tamperPanel}
+          </details>
+        ) : (
+          tamperPanel
+        ))}
     </section>
   )
 }

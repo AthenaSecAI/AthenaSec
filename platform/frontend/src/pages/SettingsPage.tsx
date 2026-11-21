@@ -2,6 +2,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type CSSProperties,
   type FormEvent,
 } from 'react'
 import { Link } from 'react-router-dom'
@@ -31,8 +32,13 @@ import { fromSettings, toSettings, type ApiSettings } from '../api/settingsApi'
 import { useAdminState } from '../hooks/useAdminState'
 import { initialsOf } from '../utils/initials'
 import { statusTone } from '../utils/statusTone'
+import { useViewMode } from '../hooks/useViewMode'
+import VisualConfigurationCard from '../components/VisualConfigurationCard'
+import { PLAIN_THEMES, PLAIN_TOGGLES } from '../data/visualSettingsData'
 
 function SettingsPage() {
+  const visual = useViewMode() === 'visual'
+
   // The signed-in account's live record: edits on User Management show here
   const { users, currentUserId } = useAdminState()
   const me = users.find((user) => user.id === currentUserId)
@@ -249,6 +255,231 @@ function SettingsPage() {
   }
 
   const yesNo = (value: boolean) => (value ? 'Enabled' : 'Disabled')
+
+  function renderVisualToggle(toggle: SettingsToggle) {
+    const words = PLAIN_TOGGLES[toggle.key]
+    const linkedOff =
+      (isLive && toggle.key === 'mfaEnabled') ||
+      (toggle.key === 'requireMfaForSensitiveActions' && !settings.mfaEnabled) ||
+      (toggle.key !== 'notificationsEnabled' &&
+        notificationToggles.some((item) => item.key === toggle.key) &&
+        !settings.notificationsEnabled)
+    const on = settings[toggle.key]
+
+    return (
+      <VisualConfigurationCard
+        key={toggle.key}
+        tint={words.tint}
+        question={words.question}
+        big={on ? 'Yes' : 'No'}
+        note={words.note}
+      >
+        <Switch
+          checked={on}
+          onChange={(next) => setToggle(toggle.key, next)}
+          label={on ? 'On' : 'Off'}
+          accessibleName={words.question}
+          disabled={linkedOff}
+        />
+      </VisualConfigurationCard>
+    )
+  }
+
+  if (visual) {
+    return (
+      <section
+        className="page active"
+        data-page="settings"
+        data-page-name="Settings"
+        data-admin-only
+        data-search-page
+      >
+        <div className="headline">
+          <div>
+            <h1>Your settings</h1>
+            <p className="sub">Choose how Athena looks, how you stay safe and what she tells you.</p>
+          </div>
+
+          <div className="headline-actions">
+            <span className={`pill ${statusTone(settingsState)}`} id="settingsState">
+              {settingsState === 'Saved' ? 'Saved' : settingsState === 'Draft' ? 'Not saved yet' : 'Needs a fix'}
+            </span>
+          </div>
+        </div>
+
+        <ul className="vhome-tiles vq-tiles" aria-label="Your settings at a glance">
+          <li style={{ '--i': 0 } as CSSProperties}>
+            <div className="vtile vq-tile-mint">
+              <strong className="vtile-value">{settings.mfaEnabled ? 'On' : 'Off'}</strong>
+              <span className="vtile-label">two-step sign-in</span>
+            </div>
+          </li>
+          <li style={{ '--i': 1 } as CSSProperties}>
+            <div className="vtile vq-tile-sky">
+              <strong className="vtile-value">{settings.sessionTimeout}</strong>
+              <span className="vtile-label">before you are signed out when idle</span>
+            </div>
+          </li>
+          <li style={{ '--i': 2 } as CSSProperties}>
+            <div className="vtile vq-tile-sun">
+              <strong className="vtile-value">{settings.notificationsEnabled ? 'On' : 'Off'}</strong>
+              <span className="vtile-label">notifications from Athena</span>
+            </div>
+          </li>
+        </ul>
+
+        {me && (
+          <section className="vq-me" aria-label="Your account" id="settingsProfile">
+            <span className="vq-me-avatar" aria-hidden="true">{initialsOf(me.name)}</span>
+            <span className="vq-me-text">
+              <strong>{me.name}</strong>
+              <span>{me.role === 'Administrator' ? 'Administrator' : 'Analyst'}, {me.department}</span>
+            </span>
+            <Link className="btn" to="/app/profile" id="editProfileLink">
+              Edit profile
+            </Link>
+          </section>
+        )}
+
+        {pageMessage && (
+          <div className="notice" role="status">
+            {pageMessage}
+          </div>
+        )}
+
+        {validationError && (
+          <div className="notice" role="alert">
+            <strong>Something needs a fix</strong>
+            <p className="sub" style={{ marginTop: '6px' }}>
+              {validationError}
+            </p>
+          </div>
+        )}
+
+        <form onSubmit={saveSettings} className="vq-form">
+          <section className="vq-section" aria-labelledby="vsLook">
+            <h2 id="vsLook">How Athena looks and speaks</h2>
+            <div className="vq-grid">
+              <VisualConfigurationCard
+                tint="lilac"
+                question="Which look do you prefer?"
+                big={PLAIN_THEMES[settings.theme]}
+                note="Saved with your settings. It does not change the console yet."
+              >
+                <div className="vq-choices" role="group" aria-label="Which look do you prefer?">
+                  {themeOptions.map((theme) => (
+                    <button
+                      key={theme.value}
+                      type="button"
+                      className="vq-choice"
+                      aria-pressed={settings.theme === theme.value}
+                      onClick={() => setTheme(theme.value)}
+                    >
+                      {PLAIN_THEMES[theme.value]}
+                    </button>
+                  ))}
+                </div>
+              </VisualConfigurationCard>
+
+              <VisualConfigurationCard
+                tint="sky"
+                question="Which language do you read best?"
+                big={settings.language}
+                note="Saved with your settings. It does not change the console yet."
+              >
+                <label className="form-label" htmlFor="settingsLanguage">Language</label>
+                <select
+                  className="select-input"
+                  id="settingsLanguage"
+                  name="language"
+                  autoComplete="off"
+                  value={settings.language}
+                  onChange={(event) => setLanguage(event.target.value as LanguagePreference)}
+                >
+                  {languageOptions.map((option) => (
+                    <option value={option} key={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </VisualConfigurationCard>
+            </div>
+          </section>
+
+          <section className="vq-section" aria-labelledby="vsSafe">
+            <h2 id="vsSafe">Staying safe</h2>
+            <div className="vq-grid">
+              <VisualConfigurationCard
+                tint="peach"
+                question="How long can you be away before Athena signs you out?"
+                big={settings.sessionTimeout}
+                note="A shorter time is safer if you share a computer."
+              >
+                <label className="form-label" htmlFor="sessionTimeout">Sign me out after</label>
+                <select
+                  className="select-input"
+                  id="sessionTimeout"
+                  name="sessionTimeout"
+                  autoComplete="off"
+                  value={settings.sessionTimeout}
+                  onChange={(event) => setSessionTimeout(event.target.value as SessionTimeout)}
+                >
+                  {timeoutOptions.map((option) => (
+                    <option value={option} key={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </VisualConfigurationCard>
+              {sessionToggles.map(renderVisualToggle)}
+            </div>
+            <p className="vq-hint-line">
+              {isLive
+                ? 'Two-step sign-in is required for every account. Your code comes from your authenticator app.'
+                : 'In this demo every sign-in uses the same code, 123456.'}
+            </p>
+          </section>
+
+          <section className="vq-section" aria-labelledby="vsTell">
+            <h2 id="vsTell">What Athena tells me</h2>
+            <div className="vq-grid">{notificationToggles.map(renderVisualToggle)}</div>
+            <p className="vq-hint-line">
+              {isLive
+                ? 'Your choices are saved to your account. Sending the notifications is not connected yet.'
+                : 'In this demo nothing is really sent.'}
+            </p>
+          </section>
+
+          <div className="vq-save">
+            <p className="vq-save-text">
+              {hasUnsavedChanges ? 'You have changes that are not saved yet. ' : ''}
+              {isLive ? 'Settings are saved to your account.' : 'In this demo settings last until you leave the page.'}
+            </p>
+            <div className="vq-save-actions">
+              <button className="btn primary" type="submit" disabled={!hasUnsavedChanges || saving}>
+                {saving ? 'Saving…' : 'Save settings'}
+              </button>
+              <button className="btn" type="button" disabled={!hasUnsavedChanges} onClick={cancelChanges}>
+                Discard
+              </button>
+              <button className="btn danger" type="button" onClick={restoreDefaults}>
+                Back to defaults
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <details className="vq-details">
+          <summary>More details</summary>
+          <p>
+            MFA means multi-factor authentication, the extra code at sign-in. Theme: {settings.theme}. Language:{' '}
+            {settings.language}. Session timeout: {settings.sessionTimeout}. Unsaved changes:{' '}
+            {hasUnsavedChanges ? 'yes' : 'no'}.
+          </p>
+        </details>
+      </section>
+    )
+  }
 
   return (
     <section

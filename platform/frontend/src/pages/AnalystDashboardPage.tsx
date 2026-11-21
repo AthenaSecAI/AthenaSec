@@ -6,6 +6,7 @@ import RiskRing from '../components/RiskRing'
 import Segmented from '../components/Segmented'
 import SeverityBadge from '../components/SeverityBadge'
 import Timeline from '../components/Timeline'
+import VisualAnalystHome from '../components/VisualAnalystHome'
 import { OUTCOME_LABELS } from '../data/agentPolicyData'
 import { alertEvidence } from '../data/alertDetailsData'
 import {
@@ -20,6 +21,7 @@ import { alertTimeline, executionFor, needsDecision } from '../data/statusSummar
 import { useAssessments } from '../hooks/useAssessments'
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery'
 import { useSocState } from '../hooks/useSocState'
+import { useViewMode } from '../hooks/useViewMode'
 import type { SearchNavigationState } from '../types/searchTypes'
 import { statusTone } from '../utils/statusTone'
 
@@ -49,6 +51,7 @@ function AnalystDashboardPage() {
 
   const assessments = useAssessments()
 
+  const visual = useViewMode() === 'visual'
   const isPhone = useMediaQuery(PHONE_QUERY)
   const [view, setView] = useState<MapView>('map')
   // Phones always get the list; the map needs the room.
@@ -134,6 +137,21 @@ function AnalystDashboardPage() {
   const activePaths = attackMap.paths.filter((path) => path.status === 'active').length
 
   const alertsLinkState = (alertId: string): SearchNavigationState => ({ highlight: alertId })
+
+  // Visual mode: a few big answers instead of the console
+  if (visual) {
+    return (
+      <section className="page active" data-page="dashboard" data-page-name="Security Dashboard">
+        <VisualAnalystHome
+          map={attackMap}
+          queue={queue}
+          userName={currentUser}
+          selectedId={selected.id}
+          onSelect={setSelectedId}
+        />
+      </section>
+    )
+  }
 
   function decisionButtons(alertId: string, assignedAnalyst: string, where: string) {
     return (

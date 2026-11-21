@@ -1,0 +1,108 @@
+/* Visual mode: Your account (Profile). Scope every rule to :root[data-mode="visual"] .page[data-page="profile"]. */
+
+:root[data-mode="visual"] .page[data-page="profile"] {
+  .vp-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 20px 24px;
+    align-items: center;
+    margin-bottom: 24px;
+    padding: 28px;
+    border-radius: 30px;
+    background: var(--fun-lilac);
+    color: var(--fun-lilac-ink);
+    transition: translate .45s var(--spring)
+  }
+
+  .vp-card:hover { translate: 0 -4px }
+
+  .vp-avatar {
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: var(--fun-chip);
+    font-family: var(--font-display);
+    font-size: 38px;
+    font-weight: 600
+  }
+
+  .vp-name { margin: 0; font-size: 30px; color: inherit; overflow-wrap: anywhere }
+  .vp-role { margin: 4px 0 0; font-weight: 600 }
+  .vp-mail { margin: 2px 0 0; overflow-wrap: anywhere }
+
+  .vp-facts {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 12px;
+    list-style: none;
+    margin: 0;
+    padding: 0
+  }
+
+  .vp-facts li {
+    display: grid;
+    gap: 6px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: var(--fun-chip)
+  }
+
+  .vp-fact-label { font-size: 13px; opacity: .85 }
+
+  .vp-form {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 24px;
+    border-radius: 26px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-card-border)
+  }
+
+  .vp-form h2 { margin: 0 }
+  .vp-hint { margin: 0; font-size: 14px; color: var(--color-text-muted) }
+
+  .vp-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 16px
+  }
+
+  .vp-field { display: grid; gap: 6px; min-width: 0 }
+  .vp-field .field-input,
+  .vp-field .select-input { min-height: 44px; width: 100% }
+
+  .vp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px }
+  .vp-actions .btn { min-height: 44px }
+
+  .vp-activity { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0 }
+
+  .vp-activity li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: var(--color-surface-sunken)
+  }
+
+  .vp-activity span { color: var(--color-text-muted); font-size: 14px }
+
+  .vq-details summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-weight: 600 }
+  .vq-details p { margin: 6px 0 0; font-size: 14px }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vp-card { transition: none }
+    .vp-card:hover { translate: none }
+  }
+
+  @media (max-width: 480px) {
+    .vp-card { grid-template-columns: 1fr; padding: 20px }
+    .vp-avatar { width: 72px; height: 72px; font-size: 28px }
+    .vp-name { font-size: 24px }
+  }
+}

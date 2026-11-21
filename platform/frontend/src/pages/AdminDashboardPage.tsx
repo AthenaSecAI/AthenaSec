@@ -5,13 +5,16 @@ import {
   needsAdministrator,
   recentAdminChanges,
 } from '../data/statusSummary'
+import VisualAdminHome from '../components/VisualAdminHome'
 import { useAdminState } from '../hooks/useAdminState'
+import { useViewMode } from '../hooks/useViewMode'
 import type { SearchNavigationState } from '../types/searchTypes'
 import { statusTone } from '../utils/statusTone'
 
 function AdminDashboardPage() {
   // Shared admin state: every figure follows changes made on the other admin pages
   const adminState = useAdminState()
+  const visual = useViewMode() === 'visual'
   const { auditLogs } = adminState
   const posture = adminPosture(adminState)
   const tasks = needsAdministrator(adminState)
@@ -21,6 +24,15 @@ function AdminDashboardPage() {
   const { criticalRiskThreshold, correlationWindowMinutes } = adminState.configuration
 
   const recordLink = (recordId: string): SearchNavigationState => ({ highlight: recordId })
+
+  // Visual mode: a few big answers instead of the console
+  if (visual) {
+    return (
+      <section className="page active" data-page="dashboard" data-page-name="Security Management">
+        <VisualAdminHome posture={posture} tasks={tasks} services={adminState.services} />
+      </section>
+    )
+  }
 
   return (
     <section

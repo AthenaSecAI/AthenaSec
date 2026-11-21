@@ -1,0 +1,320 @@
+/* Visual mode: Rules for actions (Response Policies). Scope every rule to :root[data-mode="visual"] .page[data-page="response-policies"]. */
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: var(--radius-card);
+  background: var(--fun-sky);
+  color: var(--fun-sky-ink);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-unsaved {
+  flex: 1 1 220px;
+  margin: 0;
+  font-weight: 700;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-bar .btn {
+  min-height: 44px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-tiles .vtile {
+  min-height: 0;
+  height: auto;
+  cursor: default;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vtile-own { --tile-bg: var(--fun-mint); --tile-ink: var(--fun-mint-ink) }
+:root[data-mode="visual"] .page[data-page="response-policies"] .vtile-ask { --tile-bg: var(--fun-sun); --tile-ink: var(--fun-sun-ink) }
+:root[data-mode="visual"] .page[data-page="response-policies"] .vtile-never { --tile-bg: var(--fun-peach); --tile-ink: var(--fun-peach-ink) }
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-col {
+  --col-bg: var(--fun-mint);
+  --col-ink: var(--fun-mint-ink);
+  min-width: 0;
+  padding: 18px;
+  border-radius: 26px;
+  background: var(--col-bg);
+  color: var(--col-ink);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-col-ask { --col-bg: var(--fun-sun); --col-ink: var(--fun-sun-ink) }
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-col-never { --col-bg: var(--fun-peach); --col-ink: var(--fun-peach-ink) }
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-col h2,
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-protected h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-intro,
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-empty {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  transition: translate .4s var(--spring), box-shadow .4s var(--spring);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-card:hover {
+  translate: 0 -3px;
+  box-shadow: 0 14px 24px -18px rgba(14, 18, 32, 0.5);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-card-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--fun-chip);
+  font-size: 22px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-card-text h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-text-strong);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-card-text p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-note {
+  font-weight: 700;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-move {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-move-btn {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-card-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: scale .3s var(--spring), background-color .2s;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-move-btn:hover:not(:disabled) {
+  scale: 1.05;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-move-btn[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--col-ink, var(--color-accent));
+  color: var(--color-surface);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-move-btn:disabled:not([aria-pressed="true"]) {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-move-btn:focus-visible,
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip-x:focus-visible,
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-more summary:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-col-own .vr-move-btn[aria-pressed="true"],
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-col-ask .vr-move-btn[aria-pressed="true"],
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-col-never .vr-move-btn[aria-pressed="true"] {
+  background: var(--col-ink);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-protected {
+  padding: 20px;
+  border-radius: 26px;
+  background: var(--fun-lilac);
+  color: var(--fun-lilac-ink);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-protected-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-protected-box {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-protected-box h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: var(--color-text-strong);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  background: var(--fun-lilac);
+  color: var(--fun-lilac-ink);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip-text small {
+  font-weight: 500;
+  font-size: 12px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip-lock {
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip-x {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fun-chip);
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+  transition: scale .3s var(--spring);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip-x:hover {
+  scale: 1.12;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-add-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-protected-box .btn,
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-add .btn {
+  min-height: 40px;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-more {
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-card-border);
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  font-weight: 700;
+  color: var(--color-text-strong);
+  cursor: pointer;
+}
+
+:root[data-mode="visual"] .page[data-page="response-policies"] .vr-more-body {
+  padding: 0 14px 16px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+@media (max-width: 1000px) {
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-cols,
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-protected-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-card,
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-move-btn,
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip-x {
+    transition: none;
+  }
+
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-card:hover,
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-move-btn:hover:not(:disabled),
+  :root[data-mode="visual"] .page[data-page="response-policies"] .vr-chip-x:hover {
+    translate: none;
+    scale: none;
+  }
+}

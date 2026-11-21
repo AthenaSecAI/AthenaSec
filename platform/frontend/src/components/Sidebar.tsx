@@ -6,9 +6,38 @@ import { useAdminState } from '../hooks/useAdminState'
 import { useResponsePolicy } from '../hooks/useResponsePolicy'
 import { useResponseState } from '../hooks/useResponseState'
 import { useSocState } from '../hooks/useSocState'
+import { useViewMode } from '../hooks/useViewMode'
 import type { StatusTone } from '../utils/statusTone'
 
+// Visual mode names the same pages in everyday words
+const VISUAL_LABELS: Record<string, string> = {
+  '/app/dashboard': 'Overview',
+  '/app/alerts': 'Threats',
+  '/app/cases': 'Investigations',
+  '/app/incident': 'Actions taken',
+  '/app/approvals': 'Waiting for you',
+  '/app/configuration': 'Detection settings',
+  '/app/response-policies': 'Rules for actions',
+  '/app/user-management': 'People',
+  '/app/audit-logs': 'History',
+  '/app/service-panel': 'Health',
+}
+
+import AthenaAvatar from './AthenaAvatar'
 import { NAV_ICONS, type NavIconName } from './navIcons'
+
+const HOME = '/app/dashboard'
+
+// Technical mode's dock names: short enough to sit under an icon; the link keeps the full name
+const DOCK_LABELS: Record<string, string> = {
+  '/app/cases': 'Cases',
+  '/app/incident': 'Response',
+  '/app/configuration': 'Config',
+  '/app/response-policies': 'Policies',
+  '/app/user-management': 'Users',
+  '/app/audit-logs': 'Audit',
+  '/app/service-panel': 'Services',
+}
 
 type SidebarProps = {
   role: 'Analyst' | 'Administrator'
@@ -93,6 +122,7 @@ function Sidebar({
   const isAdmin = role === 'Administrator'
   const { alerts, cases } = useSocState()
   const { services } = useAdminState()
+  const visual = useViewMode() === 'visual'
   const { approvals, actor } = useResponseState()
   const { unsavedChanges } = useResponsePolicy()
 
@@ -112,21 +142,22 @@ function Sidebar({
     '/app/service-panel': servicesNeedingAttention(services),
     '/app/approvals': waitingForYou,
   }
-  const navEntries = (isAdmin ? adminNav : analystNav).map((entry) =>
+  const counted = (isAdmin ? adminNav : analystNav).map((entry) =>
     entry.to in liveCounts ? { ...entry, count: liveCounts[entry.to] } : entry,
   )
+  // The dock puts home (Athena) in the middle, with the other pages on either side
+  const home = counted.find((entry) => entry.to === HOME)
+  const others = counted.filter((entry) => entry.to !== HOME)
+  const middle = Math.ceil(others.length / 2)
+  const navEntries = home ? [...others.slice(0, middle), home, ...others.slice(middle)] : counted
   // Unsaved Permissions edits: shown as a text tag (not colour alone) and named in the link's accessible name
   const hasUnsaved = (to: string) => to === '/app/response-policies' && unsavedChanges > 0
 
-  function linkClass({
-    isActive,
-  }: {
-    isActive: boolean
-  }) {
-    return isActive
-      ? 'side-item active'
-      : 'side-item'
-  }
+  const fullLabel = (entry: { to: string; label: string }) =>
+    visual ? VISUAL_LABELS[entry.to] ?? entry.label : entry.label
+
+  const linkClass = (to: string) => ({ isActive }: { isActive: boolean }) =>
+    ['side-item', to === HOME ? 'dock-home' : '', isActive ? 'active' : ''].filter(Boolean).join(' ')
 
   return (
     <>
@@ -141,30 +172,49 @@ function Sidebar({
         aria-label="Main"
       >
         <div className="side-title">
-          {isAdmin ? 'Security management' : 'Analyst'}
+          {visual ? (isAdmin ? 'Running AthenaSec' : 'Your defence') : isAdmin ? 'Security management' : 'Analyst'}
         </div>
 
         {navEntries.map((entry) => (
           <NavLink
             key={entry.to}
             to={entry.to}
-            className={linkClass}
-            aria-label={hasUnsaved(entry.to) ? `${entry.label}, unsaved changes` : undefined}
+            className={linkClass(entry.to)}
+            aria-label={[
+              fullLabel(entry),
+              entry.count ? `${entry.count} ${entry.countLabel?.[entry.count === 1 ? 0 : 1] ?? ''}`.trim() : '',
+              hasUnsaved(entry.to) ? 'unsaved changes' : '',
+            ]
+              .filter(Boolean)
+              .join(', ')}
             onClick={() => onClose()}
           >
-            <svg
-              className="side-icon"
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d={NAV_ICONS[entry.icon]} />
-            </svg>
+            {entry.to === HOME ? (
+              // Home is Athena herself, raised out of the dock
+              <span className="dock-orb" aria-hidden="true">
+                <AthenaAvatar size={52} />
+              </span>
+            ) : (
+              <svg
+                className="side-icon"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d={NAV_ICONS[entry.icon]} />
+              </svg>
+            )}
 
             {/* Unsaved Permissions edits: a text tag (not colour alone) on a second line, and the name says so too */}
-            <span className="side-label">{entry.label}</span>
+            {/* The dock shows a short name; the full name stays in the link's text for anyone reading it */}
+            <span className="side-label">
+              <span aria-hidden="true">
+                {visual ? VISUAL_LABELS[entry.to] ?? entry.label : DOCK_LABELS[entry.to] ?? entry.label}
+              </span>
+              <span className="visually-hidden">{fullLabel(entry)}</span>
+            </span>
 
             {hasUnsaved(entry.to) && (
               <>

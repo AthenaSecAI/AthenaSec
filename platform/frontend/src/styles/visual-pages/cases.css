@@ -1,0 +1,195 @@
+/* Visual mode: Investigations (Cases). Scope every rule to :root[data-mode="visual"] .page[data-page="cases"]. */
+
+:root[data-mode="visual"] .page[data-page="cases"] .plain-sev.ok {
+  background: var(--tone-ok-bg);
+  color: var(--tone-ok-fg)
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vtile {
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vtile-steps {
+  --tile-bg: var(--fun-sun);
+  --tile-ink: var(--fun-sun-ink);
+  cursor: default
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vtile-looking { --tile-bg: var(--fun-peach); --tile-ink: var(--fun-peach-ink) }
+:root[data-mode="visual"] .page[data-page="cases"] .vtile-wrapped { --tile-bg: var(--fun-mint); --tile-ink: var(--fun-mint-ink) }
+
+:root[data-mode="visual"] .page[data-page="cases"] .vtile[aria-pressed="true"] {
+  outline: 3px solid var(--tile-ink);
+  outline-offset: 2px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vtile-steps:hover {
+  translate: 0 0;
+  rotate: 0deg;
+  box-shadow: none
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vtile {
+  min-height: 150px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vhome-tiles {
+  margin-bottom: 18px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcases-board {
+  display: grid;
+  gap: 22px;
+  min-width: 0
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcases-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 18px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcards {
+  list-style: none;
+  display: grid;
+  gap: 12px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 16px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 22px;
+  background: var(--color-surface);
+  transition: translate .45s var(--spring), box-shadow .45s var(--spring)
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard:hover {
+  translate: 0 -3px;
+  box-shadow: 0 16px 28px -22px rgba(14, 18, 32, 0.5)
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard.selected {
+  border-color: var(--color-accent)
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard .attack-glyph {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard-text {
+  min-width: 0
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard-text h3 {
+  font-size: 16px;
+  line-height: 1.3
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard-text p {
+  color: var(--color-text-muted);
+  font-size: 13px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard-bar {
+  display: block;
+  height: 8px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-surface-sunken)
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tone-ok-solid);
+  transition: width .6s var(--spring)
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard .btn {
+  grid-column: 2 / -1;
+  justify-self: start;
+  min-height: 40px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcard .plain-sev {
+  align-self: start
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcase-head {
+  display: grid;
+  gap: 8px;
+  justify-items: start
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcase-head .attack-glyph {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcase-head .plain-sev {
+  margin-right: 6px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vsteps label {
+  min-height: 40px
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vmore {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--color-surface-sunken)
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vmore summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600
+}
+
+:root[data-mode="visual"] .page[data-page="cases"] .vcases-tools .btn,
+:root[data-mode="visual"] .page[data-page="cases"] .vcases-tools .select-input,
+:root[data-mode="visual"] .page[data-page="cases"] .vcases-tools .field-input {
+  min-height: 40px
+}
+
+@media (max-width: 480px) {
+  :root[data-mode="visual"] .page[data-page="cases"] .vcard {
+    grid-template-columns: auto minmax(0, 1fr)
+  }
+
+  :root[data-mode="visual"] .page[data-page="cases"] .vcard .plain-sev {
+    grid-column: 2;
+    justify-self: start
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-mode="visual"] .page[data-page="cases"] .vcard,
+  :root[data-mode="visual"] .page[data-page="cases"] .vcard-bar span,
+  :root[data-mode="visual"] .page[data-page="cases"] .vtile {
+    transition: none
+  }
+
+  :root[data-mode="visual"] .page[data-page="cases"] .vcard:hover,
+  :root[data-mode="visual"] .page[data-page="cases"] .vtile:hover {
+    translate: 0 0;
+    rotate: 0deg
+  }
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 
 import ApprovalDetails from '../components/ApprovalDetails'
@@ -15,6 +15,8 @@ import {
 } from '../data/statusSummary'
 import { useSearchSelection } from '../hooks/useSearchSelection'
 import { useSocState } from '../hooks/useSocState'
+import { useViewMode } from '../hooks/useViewMode'
+import { PLAIN_ATTACK, plainPlace, type AttackGroup } from '../data/plainLanguageData'
 import type { ExecutionRecord } from '../types/incidentResponseTypes'
 import type { SearchNavigationState } from '../types/searchTypes'
 import { statusTone } from '../utils/statusTone'
@@ -33,9 +35,55 @@ function runTitle(run: ExecutionRecord) {
   return run.action === 'Isolate Host' ? `Isolate ${run.target}` : `${run.action} ${run.target}`
 }
 
+// Visual mode: what the action did, with no addresses
+function plainRunTitle(run: ExecutionRecord) {
+  switch (run.action) {
+    case 'Block IP':
+      return 'Blocked a suspicious address'
+    case 'Isolate Host':
+      return `Cut off ${plainPlace(run.target)} from the network`
+    case 'Lock Account':
+      return 'Locked an account that looked unsafe'
+    default:
+      return 'Collected extra information to look into'
+  }
+}
+
+function RunIcon({ action }: { action: ExecutionRecord['action'] }) {
+  return (
+    <svg viewBox="0 0 32 32" width="28" height="28" focusable="false">
+      {action === 'Block IP' && (
+        <>
+          <circle cx="16" cy="16" r="10" />
+          <path d="M9 23L23 9" />
+        </>
+      )}
+      {action === 'Isolate Host' && (
+        <>
+          <rect x="5" y="7" width="22" height="14" rx="2" />
+          <path d="M3 25h26M13 21v4M19 21v4" />
+        </>
+      )}
+      {action === 'Lock Account' && (
+        <>
+          <rect x="8" y="14" width="16" height="12" rx="3" />
+          <path d="M11 14v-3a5 5 0 0 1 10 0v3" />
+        </>
+      )}
+      {action === 'Capture Telemetry' && (
+        <>
+          <path d="M3 16s5-8 13-8 13 8 13 8-5 8-13 8S3 16 3 16z" />
+          <circle cx="16" cy="16" r="4" />
+        </>
+      )}
+    </svg>
+  )
+}
+
 function IncidentResponsePage() {
   // Shared state: what ran, and the approvals behind it
   const { executions, approvals, executionFacts, tokens, alerts } = useSocState()
+  const visual = useViewMode() === 'visual'
   const [searchQuery, setSearchQuery] = useState('')
   const [actionFilter, setActionFilter] = useState('all')
   const [resultFilter, setResultFilter] = useState('all')
@@ -99,6 +147,300 @@ function IncidentResponsePage() {
   const alertLink: SearchNavigationState | undefined = selected
     ? { highlight: selected.triggeringAlert }
     : undefined
+
+  if (visual) {
+    const groupOf = (run: ExecutionRecord): AttackGroup =>
+      alerts.find((alert) => alert.id === run.triggeringAlert)?.attackGroup ?? 'Other'
+    const approverOf = (run: ExecutionRecord) => {
+      const who = approvalForRun(run, approvals)?.decidedBy?.name ?? run.approvedByName
+      return who ? `Approved by ${who}.` : ''
+    }
+    const pick = (result: 'Completed' | 'Failed') => setResultFilter(resultFilter === result ? 'all' : result)
+    const selectedGroup = selected ? groupOf(selected) : 'Other'
+    const approvedBy = selected
+      ? selectedApproval?.decidedBy
+        ? `${selectedApproval.decidedBy.name} (${APPROVER_LABELS[selectedApproval.decidedBy.role]})`
+        : selected.approvedByName
+          ? `${selected.approvedByName}${selected.approvedRole ? ` (${APPROVER_LABELS[selected.approvedRole]})` : ''}`
+          : 'Not on record'
+      : ''
+
+    return (
+      <section className="page active" data-page="incident" data-page-name="Incident Response" data-search-page>
+        <div className="headline">
+          <div>
+            <h1>Actions taken</h1>
+            <p className="sub">
+              {summary.total === 0
+                ? 'AthenaSec has not needed to act yet.'
+                : `${summary.succeeded} of ${summary.total} ${summary.total === 1 ? 'action' : 'actions'} worked. This is a read-only record of what AthenaSec did and why.`}
+            </p>
+          </div>
+        </div>
+
+        <ul className="vhome-tiles" aria-label="Actions at a glance">
+          <li style={{ '--i': 0 } as CSSProperties}>
+            <button
+              type="button"
+              className="vtile vtile-worked"
+              aria-pressed={resultFilter === 'Completed'}
+              onClick={() => pick('Completed')}
+            >
+              <strong className="vtile-value">
+                {summary.succeeded}/{summary.total}
+              </strong>
+              <span className="vtile-label">
+                {summary.fastest ? `actions worked. The quickest took ${summary.fastest.minutes} min.` : 'actions worked'}
+              </span>
+              <span className="vtile-action">
+                {resultFilter === 'Completed' ? 'Show everything' : 'Show only these'} <span aria-hidden="true">→</span>
+              </span>
+            </button>
+          </li>
+          <li style={{ '--i': 1 } as CSSProperties}>
+            <button
+              type="button"
+              className="vtile vtile-failed"
+              aria-pressed={resultFilter === 'Failed'}
+              onClick={() => pick('Failed')}
+            >
+              <strong className="vtile-value">{summary.failed}</strong>
+              <span className="vtile-label">
+                {summary.failed === 0
+                  ? 'actions need a person'
+                  : summary.failed === 1
+                    ? 'action did not work and needs a person'
+                    : 'actions did not work and need a person'}
+              </span>
+              <span className="vtile-action">
+                {resultFilter === 'Failed' ? 'Show everything' : 'Show only these'} <span aria-hidden="true">→</span>
+              </span>
+            </button>
+          </li>
+          <li style={{ '--i': 2 } as CSSProperties}>
+            <div className="vtile vtile-waiting">
+              <strong className="vtile-value">{summary.awaiting}</strong>
+              <span className="vtile-label">
+                {summary.awaiting === 1 ? 'suggestion is waiting for a person to approve it' : 'suggestions are waiting for a person to approve them'}
+              </span>
+            </div>
+          </li>
+        </ul>
+
+        <div className="toolbar vruns-tools">
+          <input
+            className="field-input"
+            type="search"
+            name="runSearch"
+            autoComplete="off"
+            aria-label="Search actions"
+            placeholder="Search actions…"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+          />
+          <select
+            className="select-input"
+            name="actionFilter"
+            autoComplete="off"
+            aria-label="Filter by kind of action"
+            value={actionFilter}
+            onChange={(event) => setActionFilter(event.target.value)}
+          >
+            <option value="all">Any kind of action</option>
+            <option value="Block IP">Blocking an address</option>
+            <option value="Isolate Host">Cutting off a device</option>
+            <option value="Lock Account">Locking an account</option>
+            <option value="Capture Telemetry">Collecting information</option>
+          </select>
+          <button className="btn" type="button" onClick={resetFilters}>
+            Show all
+          </button>
+          <span className="pill blue" role="status">
+            {visibleRuns.length} showing
+          </span>
+        </div>
+
+        <div className="split-layout">
+          <section className="vruns" aria-labelledby="pipelineTitle">
+            <h2 className="vruns-heading" id="pipelineTitle">What did AthenaSec do?</h2>
+            {visibleRuns.length === 0 ? (
+              <div className="empty">
+                <p>No actions match what you searched for.</p>
+                <button className="btn primary" type="button" onClick={resetFilters}>
+                  Show all
+                </button>
+              </div>
+            ) : (
+              <ul className="vcards">
+                {visibleRuns.map((run) => {
+                  const group = groupOf(run)
+                  const failed = run.result === 'Failed'
+                  return (
+                    <li key={run.id}>
+                      <article
+                        className={`vcard${failed ? ' failed' : ''}${run.id === selected?.id ? ' selected' : ''}`}
+                        data-record-id={run.id}
+                      >
+                        <span className="vcard-icon" aria-hidden="true">
+                          <RunIcon action={run.action} />
+                        </span>
+                        <div className="vcard-text">
+                          <h3>{plainRunTitle(run)}</h3>
+                          <p>
+                            {PLAIN_ATTACK[group].short}. Took {run.duration}. {approverOf(run)}
+                          </p>
+                        </div>
+                        <span className={`plain-sev ${statusTone(run.result)}`}>
+                          {failed ? 'Needs a person' : 'It worked'}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn primary"
+                          aria-pressed={run.id === selected?.id}
+                          onClick={() => choose(run.id)}
+                        >
+                          See what happened
+                        </button>
+                      </article>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+
+          {selected && (
+            <ResponsiveDetail
+              open={detailOpen}
+              onClose={() => setDetailOpen(false)}
+              labelledBy="runPanelTitle"
+              closeLabel="Close action details"
+              className="run-panel"
+            >
+              <div className="workspace-head vrun-head" data-workspace-id={selected.id}>
+                <span className="vcard-icon" aria-hidden="true">
+                  <RunIcon action={selected.action} />
+                </span>
+                <h2 className="workspace-title" id="runPanelTitle">
+                  {plainRunTitle(selected)}
+                </h2>
+                <p>
+                  <span className={`plain-sev ${statusTone(selected.result)}`}>
+                    {selected.result === 'Failed' ? 'Needs a person' : 'It worked'}
+                  </span>
+                </p>
+                <p className="workspace-text">
+                  It was a reaction to this: {PLAIN_ATTACK[selectedGroup].headline.toLowerCase()}.
+                </p>
+                <p className="workspace-text">
+                  {selected.result === 'Failed'
+                    ? `It did not work. ${selected.failureReason}`
+                    : `It worked and took ${selected.duration}.`}
+                </p>
+                <p className="workspace-text">
+                  {approvedBy === 'Not on record' ? 'Nobody is on record as approving it.' : `Approved by ${approvedBy}.`}
+                </p>
+                <div className="workspace-actions">
+                  <Link className="btn ghost" to="/app/alerts" state={alertLink}>
+                    See the threat
+                  </Link>
+                </div>
+              </div>
+
+              <RequestAgain
+                run={selected}
+                alertOpen={alerts.find((alert) => alert.id === selected.triggeringAlert)?.status === 'Open'}
+              />
+
+              <details className="vmore">
+                <summary>More details</summary>
+                <h3 className="workspace-subhead">What happened</h3>
+                <p className="workspace-text" data-field="happened">{selected.happened}</p>
+                <h3 className="workspace-subhead">Why it was malicious</h3>
+                <p className="workspace-text" data-field="classified">{selected.classified}</p>
+                <h3 className="workspace-subhead">Why AthenaSec acted</h3>
+                <p className="workspace-text" data-field="responseReason">{selected.responseReason}</p>
+
+                <dl className="facts run-facts">
+                  <div>
+                    <dt>Run</dt>
+                    <dd className="mono">{selected.id}</dd>
+                  </div>
+                  <div>
+                    <dt>Triggering alert</dt>
+                    <dd className="mono" data-field="triggeringAlert">{selected.triggeringAlert}</dd>
+                  </div>
+                  <div>
+                    <dt>Action</dt>
+                    <dd data-field="action">{selected.action}</dd>
+                  </div>
+                  <div>
+                    <dt>Target</dt>
+                    <dd className="mono" data-field="target">{selected.target}</dd>
+                  </div>
+                  <div>
+                    <dt>Policy</dt>
+                    <dd data-field="policy">{selected.policy}</dd>
+                  </div>
+                  <div>
+                    <dt>Approved by</dt>
+                    <dd data-field="approvedBy">{approvedBy}</dd>
+                  </div>
+                  <div>
+                    <dt>Result</dt>
+                    <dd data-field="result">
+                      <span className={`pill ${statusTone(selected.result)}`}>{selected.result}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Start time</dt>
+                    <dd className="mono" data-field="startTime">{selected.startTime}</dd>
+                  </div>
+                  <div>
+                    <dt>End time</dt>
+                    <dd className="mono" data-field="endTime">{selected.endTime}</dd>
+                  </div>
+                  <div>
+                    <dt>Duration</dt>
+                    <dd data-field="duration">{selected.duration}</dd>
+                  </div>
+                  <div>
+                    <dt>Rollback status</dt>
+                    <dd data-field="rollbackStatus">{selected.rollbackStatus}</dd>
+                  </div>
+                  <div>
+                    <dt>Failure reason</dt>
+                    <dd data-field="failureReason">{selected.failureReason}</dd>
+                  </div>
+                </dl>
+
+                {selectedApproval && (
+                  <section aria-label="Approval record">
+                    <h3 className="workspace-subhead">Approval record</h3>
+                    <ApprovalDetails
+                      approval={selectedApproval}
+                      token={tokens.find((token) => token.id === selectedApproval.tokenId)}
+                      facts={executionFacts.find((facts) => facts.approvalId === selectedApproval.id)}
+                      failed={selected.result === 'Failed'}
+                    />
+                  </section>
+                )}
+
+                <h3 className="workspace-subhead">Supporting evidence</h3>
+                <ul className="evidence-list run-evidence" data-field="evidence">
+                  {selected.evidence.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <h3 className="workspace-subhead">Timeline</h3>
+                <Timeline steps={executionTimeline(selected)} label={`${selected.id} timeline`} />
+              </details>
+            </ResponsiveDetail>
+          )}
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section

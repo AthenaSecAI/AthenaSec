@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import LiveInvestigationDetails from '../components/LiveInvestigationDetails'
 import { useLiveData } from '../api/liveDataContext'
 import ApprovalDetails from '../components/ApprovalDetails'
+import AttackGlyph from '../components/AttackGlyph'
+import PlainAlertStory from '../components/PlainAlertStory'
 import RequestAgain from '../components/RequestAgain'
 import ResponsiveDetail from '../components/ResponsiveDetail'
 import RiskAssessment from '../components/RiskAssessment'
@@ -23,6 +25,8 @@ import {
 import { useAssessments } from '../hooks/useAssessments'
 import { useSearchSelection } from '../hooks/useSearchSelection'
 import { useSocState } from '../hooks/useSocState'
+import { useViewMode } from '../hooks/useViewMode'
+import { PLAIN_ATTACK, PLAIN_SEVERITY, plainPlace } from '../data/plainLanguageData'
 import type { SearchNavigationState } from '../types/searchTypes'
 import { statusTone } from '../utils/statusTone'
 
@@ -55,6 +59,7 @@ function AlertsPage() {
   // Risk, confidence and outcome per alert, from the policy formula
   const assessments = useAssessments()
   const isLive = useLiveData().mode === 'live'
+  const visual = useViewMode() === 'visual'
 
   const [view, setView] = useState<AlertView>('decision')
   const [searchQuery, setSearchQuery] = useState('')
@@ -154,12 +159,15 @@ function AlertsPage() {
     <section className="page active" data-page="alerts" data-page-name="Alerts" data-search-page>
       <div className="headline">
         <div>
-          <h1>Alerts</h1>
+          <h1>{visual ? 'Threats' : 'Alerts'}</h1>
           <p className="sub">
-            {counts.decision === 0
-              ? 'No alerts need a decision.'
-              : `${counts.decision} ${counts.decision === 1 ? 'alert needs' : 'alerts need'} a decision.`}{' '}
-            {riskSort === 'desc' ? 'Highest risk first.' : 'Lowest risk first.'}
+            {visual
+              ? counts.decision === 0
+                ? 'Nothing is waiting for you. AthenaSec is keeping watch.'
+                : `${counts.decision} ${counts.decision === 1 ? 'threat is' : 'threats are'} waiting for someone to decide. The most serious come first.`
+              : `${counts.decision === 0
+                ? 'No alerts need a decision.'
+                : `${counts.decision} ${counts.decision === 1 ? 'alert needs' : 'alerts need'} a decision.`} ${riskSort === 'desc' ? 'Highest risk first.' : 'Lowest risk first.'}`}
           </p>
         </div>
 
@@ -252,7 +260,18 @@ function AlertsPage() {
                       onClick={() => choose(alert.id)}
                       data-record-id={alert.id}
                     >
-                      <RiskRing score={alert.risk} />
+                      {visual ? <AttackGlyph group={alert.attackGroup} /> : <RiskRing score={alert.risk} />}
+                      {visual ? (
+                        <span className="queue-text">
+                          <span className="queue-title">
+                            <span className="queue-name">{PLAIN_ATTACK[alert.attackGroup].headline}</span>
+                          </span>
+                          <span className="queue-plain">
+                            On {plainPlace(alert.endpoint)} at {alert.time}.{' '}
+                            <span className={`plain-sev ${statusTone(alert.severity)}`}>{PLAIN_SEVERITY[alert.severity]}</span>
+                          </span>
+                        </span>
+                      ) : (
                       <span className="queue-text">
                         <span className="queue-title">
                           <span className="queue-name">{alert.attackType}</span>
@@ -279,6 +298,7 @@ function AlertsPage() {
                           </span>
                         )}
                       </span>
+                      )}
                       <span className={`queue-state path-status ${statusTone(itemState)}`}>
                         {itemState}
                       </span>
@@ -305,8 +325,9 @@ function AlertsPage() {
                 <span className={`path-status ${statusTone(state)}`}>{state}</span>
               </div>
               <h2 className="workspace-title" id="alertWorkspaceTitle">
-                {selected.attackType}
+                {visual ? PLAIN_ATTACK[selected.attackGroup].headline : selected.attackType}
               </h2>
+              {visual && <p className="workspace-kind">{selected.attackType}</p>}
               <p className="dash-path-route mono">
                 {selected.sourceIp} to {selected.endpoint}
               </p>
@@ -342,6 +363,21 @@ function AlertsPage() {
               </div>
             </div>
 
+            {visual ? (
+              <PlainAlertStory
+                alert={selected}
+                assessment={assessments[selected.id]}
+                nextSteps={alertNextSteps[selected.id] ?? []}
+                timeline={alertTimeline(selected, executions, cases, actions, approvals)}
+                responseNote={
+                  run
+                    ? `AthenaSec already acted: ${run.action.toLowerCase()} on ${run.target}, ${run.result.toLowerCase()}.`
+                    : alertApproval
+                      ? 'Nothing has run yet. A person must approve the suggestion first.'
+                      : 'Nothing has run for this alert.'
+                }
+              />
+            ) : (
             <Tabs label="Alert details" tabs={TABS} value={tab} onChange={setTab}>
               {tab === 'overview' && (
                 <>
@@ -460,6 +496,7 @@ function AlertsPage() {
                 )
               )}
             </Tabs>
+            )}
           </ResponsiveDetail>
         )}
       </div>

@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import SystemHealthView from '../components/SystemHealthView'
 import Tabs from '../components/Tabs'
+import VisualHealth from '../components/VisualHealthView'
+import { useViewMode } from '../hooks/useViewMode'
 import {
   CONSOLES,
   GROUP_COUNT,
@@ -96,6 +98,7 @@ function ServicePanelPage() {
   // Live mode: the checks are the backend's; the VM's own figures come from the desktop Service Panel
   const live = useLiveData()
   const isLive = live.mode === 'live'
+  const visual = useViewMode() === 'visual'
   const [searchParams, setSearchParams] = useSearchParams()
 
   // The time the demo data was last refreshed: set on load, changed only by Refresh
@@ -180,9 +183,15 @@ function ServicePanelPage() {
     >
       <div className="headline">
         <div>
-          <h1>Service Panel</h1>
+          <h1>{visual ? 'Health' : 'Service Panel'}</h1>
 
-          {view === 'health' ? (
+          {visual ? (
+            <p className="sub" id="servicePanelSummary">
+              {attention === 0
+                ? 'Everything AthenaSec relies on is healthy.'
+                : `${attention} ${attention === 1 ? 'service needs' : 'services need'} a look. The rest are fine.`}
+            </p>
+          ) : view === 'health' ? (
             <p className="sub" id="healthSummary">
               {healthSummary(services)}
             </p>
@@ -214,6 +223,20 @@ function ServicePanelPage() {
         )}
       </div>
 
+      {visual && (
+        <VisualHealth
+          tabs={tabs.map(({ value, label, tone }) => ({ value, label, tone }))}
+          view={view}
+          onSelect={selectView}
+          consoleStatus={{
+            wazuh: { word: statusWord(byGroup.wazuh), tone: stateTone(byGroup.wazuh.state) },
+            cortex: { word: statusWord(byGroup.cortex), tone: stateTone(byGroup.cortex.state) },
+            misp: { word: statusWord(byGroup.misp), tone: stateTone(byGroup.misp.state) },
+          }}
+        />
+      )}
+
+      <TechnicalWrap visual={visual}>
       <Tabs label="Service panel views" tabs={tabs} value={view} onChange={selectView}>
         {view === 'health' ? (
           <SystemHealthView />
@@ -402,6 +425,7 @@ function ServicePanelPage() {
           />
         )}
       </Tabs>
+      </TechnicalWrap>
 
       {!isLive && (
         <p className="demo-panel demo-inline sp-demo" id="servicePanelDemoNote">
@@ -410,6 +434,18 @@ function ServicePanelPage() {
         </p>
       )}
     </section>
+  )
+}
+
+// Visual mode keeps the full technical panel one click away; Technical mode renders it as before
+function TechnicalWrap({ visual, children }: { visual: boolean; children: ReactNode }) {
+  return visual ? (
+    <details className="vh-tech">
+      <summary>Technical details</summary>
+      <div className="vh-tech-body">{children}</div>
+    </details>
+  ) : (
+    <>{children}</>
   )
 }
 
