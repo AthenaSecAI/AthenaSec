@@ -100,6 +100,17 @@ def _derive_failed_attempts(
                 match.group(1)
             )
 
+    if (
+        str(rule.get("id")) == "5710"
+        and isinstance(full_log, str)
+        and re.search(
+            r"Failed password for invalid user\s+\S+\s+from\s+",
+            full_log,
+            re.IGNORECASE,
+        )
+    ):
+        return 1
+
     return None
 
 
@@ -267,6 +278,16 @@ def parse_wazuh_alert(
             decoder,
         )
     )
+
+    if target_user is None and str(rule.get("id")) == "5710":
+        if isinstance(full_log, str):
+            match = re.search(
+                r"Failed password for invalid user\s+(\S+)\s+from\s+",
+                full_log,
+                re.IGNORECASE,
+            )
+            if match:
+                target_user = match.group(1)
 
     target_group = (
         _derive_target_group(

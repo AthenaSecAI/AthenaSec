@@ -24,6 +24,11 @@ SUPPORTED_ACTIONS = {
     "block_ip",
     "lock_account",
     "capture_telemetry",
+    "isolate_host",
+    "suspend_user_session",
+    "kill_process",
+    "quarantine_file",
+    "reset_password",
 }
 
 
@@ -185,6 +190,21 @@ def evaluate_action_policy(
             decided_at=decided_at,
         )
 
+    # Integrity gates must run BEFORE any administrator approval decision.
+    # Approval never overrides malformed or overlong containment requests.
+    if proposed_action.action_type in {"isolate_host", "suspend_user_session"}:
+        duration = _duration_minutes(proposed_action)
+        cap = 240 if proposed_action.action_type == "isolate_host" else 60
+        if duration is None or duration > cap:
+            return _decision(
+                proposed_action=proposed_action,
+                action_risk=action_risk,
+                policy_id="POL-ACTION-INTEGRITY-DENY",
+                outcome="NOT_ALLOWED",
+                reason="Temporary containment requires a valid bounded duration.",
+                decided_at=decided_at,
+            )
+
     if admin_policy is not None:
         admin_decision = _apply_admin_policy(
             proposed_action=proposed_action,
@@ -245,6 +265,34 @@ def evaluate_action_policy(
                 ),
                 decided_at=decided_at,
             )
+
+    if proposed_action.action_type in {
+        "isolate_host", "suspend_user_session",
+    }:
+        duration = _duration_minutes(proposed_action)
+        cap = 240 if proposed_action.action_type == "isolate_host" else 60
+        if duration is None or duration > cap:
+            return _decision(
+                proposed_action=proposed_action,
+                action_risk=action_risk,
+                policy_id="POL-ACTION-INTEGRITY-DENY",
+                outcome="NOT_ALLOWED",
+                reason="Temporary containment requires a valid bounded duration.",
+                decided_at=decided_at,
+            )
+
+    if proposed_action.action_type in {
+        "isolate_host", "suspend_user_session", "kill_process",
+        "quarantine_file", "reset_password",
+    }:
+        return _decision(
+            proposed_action=proposed_action,
+            action_risk=action_risk,
+            policy_id="POL-ACTION-HUMAN-APPROVAL",
+            outcome="APPROVAL_REQUIRED",
+            reason="Sensitive action always requires exact-action human approval.",
+            decided_at=decided_at,
+        )
 
     if (
         proposed_action.action_type
@@ -354,6 +402,14 @@ def _apply_admin_policy(
         return decide(
             "POL-ADMIN-PROTECTED-TARGET", "NOT_ALLOWED",
             f"{proposed_action.target} is on the administrator's never-block list.",
+        )
+
+    if proposed_action.action_type == "isolate_host" and target_is_protected(
+        proposed_action.target, admin_policy.never_isolate
+    ):
+        return decide(
+            "POL-ADMIN-PROTECTED-TARGET", "NOT_ALLOWED",
+            "Host is protected by the administrator's never-isolate list.",
         )
 
     limits = entry.limits

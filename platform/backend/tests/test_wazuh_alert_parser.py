@@ -323,3 +323,26 @@ def test_derives_failed_attempts_from_explicit_sudo_attempt_count():
     assert alert.metadata[
         "failed_attempts"
     ] == 3
+
+
+def test_real_5710_ssh_failure():
+    from app.ml.feature_extractor import extract_ml_features
+
+    raw = {
+        "id": "5710-test-001",
+        "rule": {"id": "5710", "level": 5},
+        "agent": {"id": "001"},
+        "data": {"srcip": "198.51.100.77"},
+        "full_log": (
+            "sshd[24242]: Failed password for invalid user "
+            "athenasec_lab from 198.51.100.77 port 42000 ssh2"
+        ),
+    }
+
+    alert = parse_wazuh_alert(raw)
+    f = extract_ml_features(alert)
+
+    assert alert.metadata["target_user"] == "athenasec_lab"
+    assert f["has_target_user"] == 1
+    assert f["failed_attempts"] == 1
+    assert f["rule_frequency"] == 0

@@ -56,6 +56,7 @@ from app.services.containment.containment_expiry_store import (
 
 StructuredRuntimeStatus = Literal[
     "awaiting_approval",
+    "pending_verification",
     "shadowed",
     "blocked",
     "failed",

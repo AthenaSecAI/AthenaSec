@@ -115,6 +115,7 @@ def build_structured_cortex_runtime_from_env():
     structured_requested = any(
         _configured(value)
         for value in (
+            block_responder_id,
             unblock_responder_id,
             verify_responder_id,
         )

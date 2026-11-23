@@ -560,6 +560,11 @@ ResponseProposalActionType = Literal[
     "block_ip",
     "lock_account",
     "capture_telemetry",
+    "isolate_host",
+    "suspend_user_session",
+    "kill_process",
+    "quarantine_file",
+    "reset_password",
 ]
 
 

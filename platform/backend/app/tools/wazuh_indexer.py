@@ -518,7 +518,13 @@ def _verified_source_network_hit(
 
     # The triggering alert cannot corroborate itself.
     trigger_id = str(alert.alert_id)
-    if hit_id == trigger_id or hit_id == trigger_id.removeprefix("wazuh:"):
+    trigger_ids = {
+        trigger_id,
+        trigger_id.removeprefix("wazuh:"),
+    }
+    indexed_alert_id = str(document.get("id") or "").strip()
+
+    if hit_id in trigger_ids or indexed_alert_id in trigger_ids:
         return False
 
     data = document.get("data")

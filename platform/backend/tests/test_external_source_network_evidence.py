@@ -85,3 +85,18 @@ def test_authentication_event_is_not_independent_network_context():
 
 def test_triggering_alert_is_not_independent_network_context():
     assert gather(make_hit(hit_id="trigger-001")) == []
+
+
+def test_network_context_rejects_matching_wazuh_alert_id():
+    """Indexer document IDs differ from authoritative Wazuh alert IDs."""
+    hit = make_hit(hit_id="index-document-999")
+    hit["_source"]["id"] = "trigger-001"
+    assert gather(hit) == []
+
+
+def test_network_context_accepts_different_wazuh_alert_id():
+    """A genuinely distinct Wazuh alert remains eligible."""
+    hit = make_hit(hit_id="index-document-998")
+    hit["_source"]["id"] = "independent-alert-002"
+    observations = gather(hit)
+    assert len(observations) == 1

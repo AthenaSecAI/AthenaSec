@@ -73,6 +73,11 @@ AGENT_ACTION_KEYS = {
     "block_ip": "block_ip",
     "lock_account": "suspend_user_session",
     "capture_telemetry": "capture_telemetry",
+    "isolate_host": "isolate_host",
+    "suspend_user_session": "suspend_user_session",
+    "kill_process": "kill_process",
+    "quarantine_file": "quarantine_file",
+    "reset_password": "reset_password",
 }
 
 APPROVER_RANK = {"soc_analyst": 1, "soc_lead": 2}

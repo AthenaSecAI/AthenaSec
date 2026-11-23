@@ -797,6 +797,43 @@ def execute_structured_action(
             ),
         )
 
+    # A successful Cortex transport request is not proof that the endpoint
+    # changed state. Keep the operation pending and open a reconciliation case
+    # rather than writing a fabricated "completed" action/result.
+    details = receipt.details
+    cortex_receipt = details.get("cortex_result")
+    if (
+        details.get("status") == "DISPATCHED_UNVERIFIED"
+        or (
+            isinstance(cortex_receipt, dict)
+            and (
+                cortex_receipt.get("status") == "DISPATCHED_UNVERIFIED"
+                or (
+                    isinstance(cortex_receipt.get("full"), dict)
+                    and cortex_receipt["full"].get("status")
+                    == "DISPATCHED_UNVERIFIED")
+            )
+        )
+    ):
+        incident_case = _create_case(
+            store=store,
+            proposed_action=proposed_action,
+            policy_decision=policy_decision,
+            response_action_id=response_action_id,
+            reason_code="dispatch-unverified",
+            reason=(
+                "Cortex accepted dispatch, but independent endpoint "
+                "execution verification has not been recorded. "
+                "Manual reconciliation is required."
+            ),
+            now=now,
+        )
+        return StructuredExecutionOutcome(
+            outcome="blocked",
+            response_action=started_action,
+            incident_case=incident_case,
+        )
+
     completed_action = (
         started_action.model_copy(
             update={

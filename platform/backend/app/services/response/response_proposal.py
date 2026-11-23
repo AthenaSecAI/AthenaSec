@@ -48,6 +48,11 @@ EXPECTED_TARGET_TYPE = {
     "block_ip": "ip",
     "lock_account": "account",
     "capture_telemetry": "endpoint",
+    "isolate_host": "endpoint",
+    "suspend_user_session": "account",
+    "kill_process": "other",  # Strict PID identifier, not a shell command.
+    "quarantine_file": "other",  # SHA256 only, never a user-supplied path.
+    "reset_password": "account",
 }
 
 
@@ -335,6 +340,54 @@ def _validate_action(
 
         return
 
+    # Strictly evidence-grounded high-impact requests. These may be proposed
+    # only; the existing Cortex executor continues to reject them fail-closed.
+    if action.action_type in {"isolate_host", "suspend_user_session"}:
+        if action.duration_minutes is None:
+            raise ValueError("Temporary containment action requires a duration.")
+        cap = 240 if action.action_type == "isolate_host" else 60
+        if action.duration_minutes > cap:
+            raise ValueError("Temporary containment exceeds the action duration cap.")
+        grounded = (
+            _grounded_endpoints(state) if action.action_type == "isolate_host"
+            else _grounded_accounts(state)
+        )
+        if _normalized(action.target) not in grounded:
+            raise ValueError("Containment target is not grounded in evidence.")
+        return
+
+    if action.action_type == "reset_password":
+        if action.duration_minutes is not None:
+            raise ValueError("reset_password does not accept a duration.")
+        if _normalized(action.target) not in _grounded_accounts(state):
+            raise ValueError("Account target is not grounded in evidence.")
+        return
+
+    if action.action_type == "kill_process":
+        if action.duration_minutes is not None:
+            raise ValueError("kill_process does not accept a duration.")
+        # Require explicit PID evidence, not an arbitrary command or process name.
+        target = action.target
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", target):
+            raise ValueError("kill_process requires a numeric PID target.")
+        if not any(re.search(r"(?<![A-Za-z_])pid\s*=\s*" + re.escape(target) + r"(?![0-9])", item.content, re.I)
+                   for item in state.get("evidence_records", [])):
+            raise ValueError("Process PID is not grounded in evidence.")
+        return
+
+    if action.action_type == "quarantine_file":
+        if action.duration_minutes is not None:
+            raise ValueError("quarantine_file does not accept a duration.")
+        # Opaque SHA256 identity; files must be resolved using a trusted asset
+        # inventory in a future executor, never an agent-supplied filesystem path.
+        digest = action.target.lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("quarantine_file requires a SHA256 file identity.")
+        if not any(re.search(r"(?<![A-Za-z_])sha256\s*=\s*" + re.escape(digest) + r"(?![0-9a-f])", item.content, re.I)
+                   for item in state.get("evidence_records", [])):
+            raise ValueError("File hash is not grounded in evidence.")
+        return
+
     raise ValueError(
         "Unsupported response proposal action."
     )
@@ -402,11 +455,16 @@ def _rollback_fields(
             {},
         )
 
-    return (
-        False,
-        None,
-        {},
-    )
+    if action.action_type == "isolate_host":
+        return (True, "restore_host", {})
+
+    if action.action_type == "suspend_user_session":
+        return (True, "resume_user_session", {})
+
+    # Process termination and password rotation cannot be blindly reversed.
+    # File restoration needs independently verified recoverable originals and
+    # is deliberately NOT enabled until that contract is implemented.
+    return (False, None, {})
 
 
 def _proposed_action_id(

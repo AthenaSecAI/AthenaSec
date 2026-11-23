@@ -17,6 +17,11 @@ ACTION_BASE_POINTS = {
     "capture_telemetry": 5,
     "block_ip": 10,
     "lock_account": 45,
+    "isolate_host": 65,
+    "suspend_user_session": 50,
+    "kill_process": 65,
+    "quarantine_file": 65,
+    "reset_password": 70,
 }
 
 
@@ -31,6 +36,8 @@ TARGET_CRITICALITY_POINTS = {
 DESTRUCTIVE_CONTAINMENT_ACTIONS = {
     "block_ip",
     "lock_account",
+    "isolate_host",
+    "suspend_user_session",
 }
 
 
@@ -290,8 +297,10 @@ def assess_action_risk(
 
     requires_approval = (
         score >= 50
-        or action_type
-        == "lock_account"
+        or action_type in {
+            "lock_account", "isolate_host", "suspend_user_session",
+            "kill_process", "quarantine_file", "reset_password",
+        }
         or protected_target
         or context.privileged_target
         or blast_radius

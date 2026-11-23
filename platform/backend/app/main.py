@@ -839,6 +839,8 @@ def create_app(
 
         return (
             structured_runtime_configured
+            or (os.getenv('ATHENASEC_ENDPOINT_DISPATCH_ENABLED') == 'true'
+                and os.getenv('ATHENASEC_ENDPOINT_LAB_EXECUTION_ENABLED') == 'true')
             or control.response_mode
             == "SHADOW"
         )
@@ -893,6 +895,43 @@ def create_app(
         control = (
             current_runtime_control()
         )
+
+        # Explicit single-host lab dispatch; never represents execution or verification.
+        # No impact on the deployed backend while the kill switch is false.
+        if (
+            proposed_action.action_type in ("kill_process", "quarantine_file")
+            and os.getenv("ATHENASEC_ENDPOINT_DISPATCH_ENABLED") == "true"
+            and os.getenv("ATHENASEC_ENDPOINT_LAB_EXECUTION_ENABLED") == "true"
+            and effective_execution_enabled()
+            and policy_decision.outcome in ("AUTO_ALLOWED", "APPROVAL_REQUIRED")
+            and (policy_decision.outcome == "AUTO_ALLOWED" or approval_id is not None)
+        ):
+            from app.services.response.lab_endpoint_bridge import dispatch_lab_endpoint_action
+            from app.services.response.structured_response_runtime import StructuredRuntimeOutcome
+            pending = dispatch_lab_endpoint_action(
+                store=configured_incident_response_store,
+                action=proposed_action,
+                decision=policy_decision,
+                approval_id=approval_id,
+                response_mode=control.response_mode,
+                operator_execution_enabled=control.operator_execution_enabled,
+                protection_registry=configured_target_protection_registry,
+            )
+            # Durable single-use dispatch reservation exists before this audit.
+            save_incident_audit_event(
+                incident_id=proposed_action.incident_id,
+                event_type="endpoint_dispatched_unverified",
+                entity_type="proposed_action",
+                entity_id=proposed_action.proposed_action_id,
+                message="Endpoint dispatch accepted; execution and verification NOT established.",
+                details={
+                    "agent_id": pending.agent_id,
+                    "cortex_job_id": pending.cortex_job_id,
+                    "policy_decision_id": policy_decision.decision_id,
+                    "status": "DISPATCHED_UNVERIFIED",
+                },
+            )
+            return StructuredRuntimeOutcome(outcome="pending_verification")
 
         outcome = (
             process_structured_response_action(
