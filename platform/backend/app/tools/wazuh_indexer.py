@@ -266,6 +266,7 @@ def build_wazuh_query(
                     "terms": {
                         "rule.groups": [
                             "authentication_failed",
+                            "authentication_failures",
                             "authentication_success",
                         ]
                     }

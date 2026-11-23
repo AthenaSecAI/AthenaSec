@@ -1,0 +1,8 @@
+<group name="athenasec_network,">
+  <rule id="100350" level="7">
+    <if_sid>4100</if_sid>
+    <match>ATHENASEC_NET</match>
+    <description>AthenaSec observed SSH network connection</description>
+    <group>firewall,network,athenasec_network,</group>
+  </rule>
+</group>

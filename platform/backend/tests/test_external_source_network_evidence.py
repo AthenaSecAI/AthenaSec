@@ -100,3 +100,18 @@ def test_network_context_accepts_different_wazuh_alert_id():
     hit["_source"]["id"] = "independent-alert-002"
     observations = gather(hit)
     assert len(observations) == 1
+
+
+def test_authentication_history_accepts_failure_group_variants():
+    query = build_wazuh_query(make_alert(), "authentication_history")
+    groups = [
+        term["terms"]["rule.groups"]
+        for term in query["query"]["bool"]["must"]
+        if "terms" in term and "rule.groups" in term["terms"]
+    ]
+    assert len(groups) == 1
+    assert {
+        "authentication_failed",
+        "authentication_failures",
+        "authentication_success",
+    } <= set(groups[0])

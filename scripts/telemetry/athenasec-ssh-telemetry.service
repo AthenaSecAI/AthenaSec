@@ -1,0 +1,13 @@
+[Unit]
+Description=AthenaSec passive SSH network telemetry
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/athenasec-ssh-telemetry start
+ExecStop=/usr/local/sbin/athenasec-ssh-telemetry stop
+
+[Install]
+WantedBy=multi-user.target
