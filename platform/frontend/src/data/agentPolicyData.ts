@@ -1,8 +1,6 @@
 import type {
   ActionTier,
   ApproverRole,
-  AssessmentInput,
-  AssetClass,
   Outcome,
   Tier2ActionName,
 } from '../types/policyTypes'
@@ -22,13 +20,6 @@ export const RULE_LEVEL_MAX = 15
 export const SIGNALS_MAX = 5
 
 // Asset criticality, normalised (decision: Critical 1.0, Business 0.6, Standard 0.3)
-export const ASSET_WEIGHT: Record<AssetClass, number> = {
-  Critical: 1,
-  Business: 0.6,
-  Standard: 0.3,
-}
-
-// Wazuh rule level bands
 export const SEVERITY_BANDS = [
   { label: 'Low', min: 0, max: 6 },
   { label: 'Medium', min: 7, max: 9 },
@@ -40,24 +31,15 @@ export const SEVERITY_BANDS = [
 export const CONFIDENCE_MEDIUM_FROM = 0.5
 export const CONFIDENCE_HIGH_FROM = 0.8
 
-/*
-  "Now" in the demo: every deadline and expiry is compared with this,
-  never with the real clock, so ALT-001's request (deadline 15:59:30)
-  is still open however late the demo is run. One minute after the
-  isolation finished (15:45:00). Only Demo mode moves it (from C4).
-  A local "YYYY-MM-DDTHH:MM:SS" string, like every time in the seed.
-*/
-export const DEMO_NOW = '2026-08-03T15:46:00'
-
 // Reputation at or above this is "malicious"
 export const REPUTATION_MALICIOUS = 0.7
 
 // ----- Decision ladder (page 6) -----
 
 export const THRESHOLDS = {
-  isolate: { risk: 85, confidence: 0.85 },
-  block: { risk: 70, confidence: 0.8 },
-  suspend: { risk: 75, confidence: 0.8 },
+  isolate: { risk: 75, confidence: 0.85 },
+  block: { risk: 50, confidence: 0.8 },
+  suspend: { risk: 65, confidence: 0.8 },
   // 60 and above becomes alert + ticket; 40-59 is investigate; below 40 is monitor
   ticketRisk: 60,
   investigateRisk: 40,
@@ -76,7 +58,7 @@ export const OUTCOME_LABELS: Record<Outcome, string> = {
 // ----- The action catalogue's shared pieces -----
 
 // Where a row's values come from: the page of the policy PDF that states them
-export type CatalogueSource = 'PDF p.3' | 'PDF p.4' | 'PDF p.5'
+export type CatalogueSource = 'PDF p.3' | 'PDF p.4' | 'PDF p.5' | 'AthenaSec account responder' | 'AthenaSec response policy'
 
 /*
   A value the PDF does not give. It is shown with an "Assumption" tag and
@@ -159,7 +141,7 @@ export const tier1Actions: Tier1Action[] = [
   {
     name: 'recommend_response(rec)',
     does: 'Produces a structured recommendation for a human',
-    whenUsed: 'Risk 70 or more and a matching policy',
+    whenUsed: 'Verified incident and a matching response policy',
     limits: 'Recommendation only, never executes',
     reversible: 'Nothing to reverse',
     source: 'PDF p.3',
@@ -203,7 +185,7 @@ export type Tier2Action = {
   phrase: string
   does: string
   reversible: string
-  source: 'PDF p.4'
+  source: 'PDF p.4' | 'AthenaSec account responder' | 'AthenaSec response policy'
   assumed?: Assumption[]
 }
 
@@ -230,18 +212,18 @@ export const tier2Actions: Tier2Action[] = [
     phrase: 'blocking an IP',
     does: 'Blocks an external IP at the firewall for a set time',
     reversible: 'Yes: auto-unblock on expiry',
-    source: 'PDF p.4',
+    source: 'AthenaSec response policy',
     assumed: [NO_DESCRIPTION],
     conditions: [
       'External IP, not on the allow-list',
       'Reputation 0.70 or more, OR 10 or more failed logins across 3 or more accounts in 5 min',
-      'Risk 70 or more',
+      'Risk 50 or more',
       'Confidence 0.80 or more',
-      'A matching response policy',
+      'A matching response policy and explicit scope for automatic containment',
     ],
-    defaultMinutes: 30,
+    defaultMinutes: 5,
     maxMinutes: 24 * 60,
-    durationNote: 'Default 30 min, max 24 h, auto-unblock on expiry',
+    durationNote: 'Default 5 min; automatic max 5 min; approval max 24 h',
     approver: 'soc_analyst',
     approvalWindowMinutes: 15,
   },
@@ -252,7 +234,7 @@ export const tier2Actions: Tier2Action[] = [
     phrase: 'isolating an endpoint',
     does: 'Cuts a host off the network through the EDR',
     reversible: 'Yes: reconnects at expiry',
-    source: 'PDF p.4',
+    source: 'AthenaSec response policy',
     assumed: [
       NO_DESCRIPTION,
       {
@@ -262,7 +244,7 @@ export const tier2Actions: Tier2Action[] = [
     ],
     conditions: [
       'Exploit, malware or ransomware evidence on the host',
-      'Risk 85 or more',
+      'Risk 75 or more',
       'Confidence 0.85 or more',
       'Asset class Business or Standard only',
       'A matching response policy',
@@ -277,15 +259,15 @@ export const tier2Actions: Tier2Action[] = [
     name: 'suspend_user_session',
     signature: 'suspend_user_session(user, duration)',
     floor: THRESHOLDS.suspend,
-    phrase: 'locking an account',
+    phrase: 'suspending a user session',
     does: 'Ends a user’s sessions and holds the account for a set time',
     reversible: 'Yes: expires automatically',
-    source: 'PDF p.4',
+    source: 'AthenaSec response policy',
     assumed: [NO_DESCRIPTION],
     conditions: [
       'Non-privileged account only',
       'Credential misuse confirmed by 2 or more signals',
-      'Risk 75 or more',
+      'Risk 65 or more',
       'Confidence 0.80 or more',
     ],
     defaultMinutes: 30,
@@ -298,15 +280,29 @@ export const tier2Actions: Tier2Action[] = [
   // 15 min to decide, no duration because they do not reverse on their own. The agent never
   // recommends them (like suspend_user_session, gap 5); listing one only makes it available.
   {
+    name: 'lock_account',
+    signature: 'lock_account(user)',
+    floor: THRESHOLDS.suspend,
+    phrase: 'locking an account',
+    does: 'Disables a non-privileged account until an authorized unlock',
+    reversible: 'Yes: requires authorized account restoration',
+    source: 'AthenaSec response policy',
+    assumed: [NO_DESCRIPTION],
+    conditions: ['Verified non-privileged account', 'Risk 65 or more'],
+    durationNote: 'Requires an authorized unlock',
+    approver: 'soc_lead',
+    approvalWindowMinutes: 15,
+  },
+  {
     name: 'kill_process',
     signature: 'kill_process(host, process)',
-    floor: THRESHOLDS.suspend,
+    floor: { ...THRESHOLDS.suspend, risk: 70 },
     phrase: 'killing a process',
     does: 'Ends a running process on a host',
     reversible: 'No: a person restarts the process',
-    source: 'PDF p.4',
+    source: 'AthenaSec response policy',
     assumed: [NOT_IN_PDF, NOT_REVERSIBLE],
-    conditions: ['Not a Critical host', 'Risk 75 or more', 'Confidence 0.80 or more'],
+    conditions: ['Not a Critical host', 'Risk 70 or more', 'Confidence 0.80 or more'],
     durationNote: 'No duration: does not reverse on its own',
     approver: 'soc_lead',
     approvalWindowMinutes: 15,
@@ -318,9 +314,9 @@ export const tier2Actions: Tier2Action[] = [
     phrase: 'quarantining a file',
     does: 'Moves a file into quarantine on a host',
     reversible: 'No: a person restores the file',
-    source: 'PDF p.4',
+    source: 'AthenaSec response policy',
     assumed: [NOT_IN_PDF, NOT_REVERSIBLE],
-    conditions: ['Risk 75 or more', 'Confidence 0.80 or more'],
+    conditions: ['Risk 65 or more', 'Confidence 0.80 or more'],
     durationNote: 'No duration: does not reverse on its own',
     approver: 'soc_lead',
     approvalWindowMinutes: 15,
@@ -328,13 +324,13 @@ export const tier2Actions: Tier2Action[] = [
   {
     name: 'reset_password',
     signature: 'reset_password(user)',
-    floor: THRESHOLDS.suspend,
+    floor: { ...THRESHOLDS.suspend, risk: 70 },
     phrase: 'resetting a password',
     does: 'Issues a temporary password for an account',
     reversible: 'No: a person decides what happens next',
-    source: 'PDF p.4',
+    source: 'AthenaSec response policy',
     assumed: [NOT_IN_PDF, NOT_REVERSIBLE],
-    conditions: ['Non-privileged account only', 'Risk 75 or more', 'Confidence 0.80 or more'],
+    conditions: ['Non-privileged account only', 'Risk 70 or more', 'Confidence 0.80 or more'],
     durationNote: 'No duration: does not reverse on its own',
     approver: 'soc_lead',
     approvalWindowMinutes: 15,
@@ -491,7 +487,7 @@ export const ACTION_CATALOGUE: CatalogueRow[] = [
 ]
 
 // "Runs automatically", "Needs a SOC analyst's approval", ...: the tier in words, never colour alone
-export function tierWords(row: Pick<CatalogueRow, 'tier' | 'approver'>) {
+export function tierWords(row: Pick<CatalogueRow, 'tier' | 'approver' | 'key'>) {
   if (row.tier === 1) {
     return 'Runs automatically'
   }
@@ -499,6 +495,8 @@ export function tierWords(row: Pick<CatalogueRow, 'tier' | 'approver'>) {
   if (row.tier === 3) {
     return 'Never allowed'
   }
+
+  if (row.key === 'block_ip') return 'Automatic within safety limits, otherwise approval'
 
   return `Needs a ${row.approver ? APPROVER_LABELS[row.approver] : 'person'}’s approval`
 }
@@ -509,174 +507,3 @@ export function formatMinutes(minutes: number) {
 }
 
 // ----- Allow-list (can never be recommended for blocking) -----
-
-export const ALLOW_LIST = {
-  // Internal ranges
-  internal: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8'],
-  // Partner IPs and the organisation's cloud provider ranges (documentation ranges in this demo)
-  partners: ['192.0.2.10/32'],
-  cloud: ['192.0.2.128/25'],
-  // The SIEM's own addresses
-  siem: ['10.0.1.15/32'],
-}
-
-/*
-  The PDF's protected targets as the policy's Required rows: the allow-list
-  entries can never be blocked, and a Critical host is never isolated
-  (the design's example names are mapped to the app's inventory).
-*/
-export const PROTECTED_BLOCK_SEEDS: Array<{ value: string; label: string }> = [
-  ...ALLOW_LIST.internal.map((value) => ({ value, label: 'Internal range' })),
-  ...ALLOW_LIST.partners.map((value) => ({ value, label: 'Partner address' })),
-  ...ALLOW_LIST.cloud.map((value) => ({ value, label: 'Cloud provider range' })),
-  ...ALLOW_LIST.siem.map((value) => ({ value, label: 'SIEM address' })),
-]
-
-export const PROTECTED_ISOLATE_SEEDS: Array<{ value: string; label: string }> = [
-  { value: 'dc-01', label: 'Critical host: domain controller' },
-  { value: 'db-prod-01', label: 'Critical host: production database' },
-  { value: 'siem-01', label: 'Critical host: SIEM' },
-]
-
-// ----- Asset inventory -----
-
-export type Asset = { name: string; assetClass: AssetClass; owner: string }
-
-export const assetInventory: Asset[] = [
-  { name: 'dc-01', assetClass: 'Critical', owner: 'Identity team' },
-  { name: 'db-prod-01', assetClass: 'Critical', owner: 'Platform team' },
-  { name: 'siem-01', assetClass: 'Critical', owner: 'Security Management' },
-  { name: 'endpoint-01', assetClass: 'Business', owner: 'Security Operations' },
-  { name: 'endpoint-03', assetClass: 'Business', owner: 'Security Operations' },
-  { name: 'endpoint-09', assetClass: 'Business', owner: 'Threat Detection' },
-  { name: 'endpoint-12', assetClass: 'Business', owner: 'Platform team' },
-  { name: 'vpn-gateway-02', assetClass: 'Standard', owner: 'Network team' },
-]
-
-// ----- Per-alert inputs -----
-
-/*
-  Inputs for the alerts, taken from what the alerts, cases and response
-  runs already say; nothing here is chosen to reach an outcome.
-  Reputation applies only where the alert has an external source IP
-  (check_ip_reputation is Tier 1 for external IPs only); an internal
-  source gets 0. Items marked "assumed" are not in the older data and
-  are listed in the commit summary for review.
-*/
-export const assessmentInputs: AssessmentInput[] = [
-  {
-    alertId: 'ALT-001',
-    // Critical band (13-15); the alert is rated Critical
-    ruleLevel: 13,
-    signals: [
-      '148 failed SSH logins in five minutes',
-      'Multiple privileged usernames targeted',
-      'Source matched earlier scanning activity',
-    ],
-    // The PDF's own example reputation for 203.0.113.45
-    reputation: 0.92,
-    reputationSource: 'AbuseIPDB via Cortex',
-    sourceIp: '203.0.113.45',
-    asset: 'endpoint-01',
-    assetClass: 'Business',
-    confidence: 0.88,
-    // "Multiple privileged usernames": assumed 3 accounts
-    failedLogins: { count: 148, accounts: 3, windowMin: 5 },
-    hostExploitEvidence: false,
-  },
-  {
-    alertId: 'ALT-002',
-    // High band (10-12)
-    ruleLevel: 11,
-    signals: [
-      'Unexpected sudo from a standard user session',
-      'Elevation outside the maintenance window',
-      'Command sequence matched known privilege-escalation behaviour',
-    ],
-    reputation: 0,
-    reputationSource: 'None: internal source, no reputation lookup',
-    sourceIp: '10.0.2.18',
-    asset: 'endpoint-03',
-    assetClass: 'Business',
-    // Assumed: a behavioural match, no second source
-    confidence: 0.75,
-    hostExploitEvidence: false,
-  },
-  {
-    alertId: 'ALT-003',
-    // Medium band (7-9)
-    ruleLevel: 8,
-    signals: [
-      'Login attempts spread across many VPN accounts',
-      'All attempts from one source, 203.0.113.88',
-      'Password-spray pattern correlated across VPN authentication attempts',
-    ],
-    // Assumed: moderate, below the 0.70 "malicious" line
-    reputation: 0.65,
-    reputationSource: 'AbuseIPDB via Cortex',
-    sourceIp: '203.0.113.88',
-    asset: 'vpn-gateway-02',
-    assetClass: 'Standard',
-    // Assumed
-    confidence: 0.7,
-    // "Many VPN accounts": assumed 12 failures across 6 accounts
-    failedLogins: { count: 12, accounts: 6, windowMin: 5 },
-    hostExploitEvidence: false,
-  },
-  {
-    alertId: 'ALT-004',
-    // Critical band (13-15)
-    ruleLevel: 14,
-    signals: [
-      'Kernel exploit signature matched endpoint telemetry',
-      'Privilege-escalation behaviour confirmed',
-    ],
-    reputation: 0,
-    reputationSource: 'None: internal source, no reputation lookup',
-    sourceIp: '10.0.7.51',
-    asset: 'endpoint-09',
-    assetClass: 'Business',
-    // Assumed: a confirmed signature plus confirmed behaviour
-    confidence: 0.9,
-    hostExploitEvidence: true,
-  },
-  {
-    alertId: 'ALT-005',
-    // Low band (0-6)
-    ruleLevel: 5,
-    signals: ['One connection attempt to port 22, no follow-up'],
-    // Assumed: "weak confidence indicators"
-    reputation: 0.35,
-    reputationSource: 'AbuseIPDB via Cortex',
-    sourceIp: '198.51.100.77',
-    asset: 'endpoint-01',
-    assetClass: 'Business',
-    confidence: 0.4,
-    hostExploitEvidence: false,
-  },
-  {
-    alertId: 'ALT-006',
-    // Critical band (13-15); an exploited service beaconing out to a known-bad IP
-    ruleLevel: 14,
-    // Assumed: five independent signals, none of them a restatement of another
-    signals: [
-      'EDR flagged the web service injecting code into a system process',
-      'Outbound beaconing every 60 seconds to 203.0.113.9',
-      'Destination 203.0.113.9 is on a MISP command-and-control feed',
-      'A new systemd service was created for persistence',
-      'A shell was spawned by the application service account',
-    ],
-    // Assumed: a known-bad C2 address
-    reputation: 0.95,
-    reputationSource: 'MISP feed and AbuseIPDB via Cortex',
-    sourceIp: '203.0.113.9',
-    asset: 'endpoint-12',
-    assetClass: 'Business',
-    // Assumed
-    confidence: 0.92,
-    hostExploitEvidence: true,
-  },
-]
-
-// The seed data's own copy of the inputs (the same list; kept so the seed approvals read as before)
-export const seedAssessmentInputs: AssessmentInput[] = assessmentInputs

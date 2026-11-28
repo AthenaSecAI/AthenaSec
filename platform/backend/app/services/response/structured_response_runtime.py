@@ -263,9 +263,10 @@ def process_structured_response_action(
                 "executor-unavailable"
             ),
             reason=(
-                "Structured response was "
-                "authorized but no Cortex "
-                "executor was available."
+                "Structured response was authorized but no Cortex executor was available."
+                if autonomous_response_enabled
+                else "Structured response was authorized but execution is disabled by "
+                "AUTONOMOUS_RESPONSE_ENABLED or the operator control."
             ),
             now=now,
         )
@@ -376,6 +377,51 @@ def process_structured_response_action(
             outcome="blocked",
             incident_case=case,
         )
+
+    # Prevent overlapping containment while holding the target lock.
+    if proposed_action.action_type == "block_ip" and expiry_required:
+        from uuid import uuid5, NAMESPACE_URL
+
+        authorization = approval_id if approval_id is not None else "AUTO_ALLOWED"
+
+        own_response_id = "ACT-" + str(uuid5(
+            NAMESPACE_URL,
+            "athenasec-response-action:"
+            + proposed_action.proposed_action_id
+            + ":" + authorization,
+        )).upper()
+
+        own_expiry_id = "EXPIRY-" + str(uuid5(
+            NAMESPACE_URL,
+            "athenasec-containment-expiry:" + own_response_id,
+        )).upper()
+
+        try:
+            overlapping = containment_expiry_store.has_other_unresolved_containment(
+                expiry_id=own_expiry_id,
+                target=proposed_action.target,
+            )
+        except Exception:
+            overlapping = True
+
+        if overlapping:
+            case = _create_case(
+                store=store,
+                proposed_action=proposed_action,
+                policy_decision=policy_decision,
+                reason_code="existing-containment",
+                reason=(
+                    "A new block was withheld because another unresolved "
+                    "containment exists for the same target, or its state "
+                    "could not be safely established."
+                ),
+                now=now,
+            )
+
+            return StructuredRuntimeOutcome(
+                outcome="blocked",
+                incident_case=case,
+            )
 
     try:
         execution = (

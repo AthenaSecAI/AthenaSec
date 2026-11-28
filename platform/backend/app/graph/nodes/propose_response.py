@@ -1,3 +1,4 @@
+from langchain_core.exceptions import OutputParserException
 from collections.abc import Callable
 
 from app.graph.state import (
@@ -17,10 +18,77 @@ ResponseProposer = Callable[
 ]
 
 
+
+def _select_planning_evidence(state):
+    """Bound repetitive brute-force evidence for response planning only."""
+    import ipaddress
+    import re
+
+    records = list(state.get("evidence_records", []))
+
+    if state["analysis"].classification != "brute_force":
+        return records, False
+
+    verification = state.get("analysis_verification")
+
+    if verification is None or not verification.verified:
+        return records, False
+
+    source_ip = state["alert"].metadata.get("source_ip")
+
+    try:
+        ipaddress.ip_address(source_ip)
+    except (ValueError, TypeError):
+        return records, False
+
+    pattern = re.compile(
+        r"(?<![0-9A-Fa-f:.])"
+        + re.escape(source_ip)
+        + r"(?![0-9A-Fa-f:.])"
+    )
+
+    limits = {
+        "alert": 1,
+        "authentication_history": 3,
+        "source_network_context": 3,
+        "source_endpoint_context": 3,
+    }
+
+    selected = []
+    counts = {}
+
+    for record in records:
+        kind = record.evidence_type
+
+        # Preserve other evidence categories and unrelated observations.
+        if kind not in limits or not pattern.search(record.content):
+            selected.append(record)
+            continue
+
+        if counts.get(kind, 0) >= limits[kind]:
+            continue
+
+        selected.append(record)
+        counts[kind] = counts.get(kind, 0) + 1
+
+    if not counts.get("authentication_history"):
+        return records, False
+
+    if not (
+        counts.get("source_network_context", 0)
+        or counts.get("source_endpoint_context", 0)
+    ):
+        return records, False
+
+    return selected, True
+
+
 def build_response_proposal_context(
     state: InvestigationState,
 ) -> str:
     analysis = state["analysis"]
+    planning_evidence, compact = _select_planning_evidence(state)
+    summary = analysis.summary[:1000] if compact else analysis.summary
 
     risk = state[
         "risk_assessment"
@@ -40,7 +108,7 @@ def build_response_proposal_context(
         ),
         (
             "summary="
-            f"{analysis.summary}"
+            f"{summary}"
         ),
         "",
         "INCIDENT RISK",
@@ -78,10 +146,7 @@ def build_response_proposal_context(
         ]
     )
 
-    for record in state.get(
-        "evidence_records",
-        [],
-    ):
+    for record in planning_evidence:
         lines.append(
             (
                 f"[{record.evidence_id}] "
@@ -90,6 +155,20 @@ def build_response_proposal_context(
                 f"content={record.content}"
             )
         )
+
+    if compact:
+        lines.extend([
+            "",
+            "RESPONSE PLANNING:",
+            "Evidence shown is a bounded selection of verified observations.",
+            "Evaluate whether temporary containment of the observed "
+            "source IP is proportionate to the verified evidence.",
+            "If justified, consider a five-minute block_ip proposal.",
+            "Otherwise explain why no action is appropriate.",
+            "Use exact supplied evidence IDs.",
+            "Keep the summary concise and avoid repetition.",
+            "Authorization remains exclusively with the policy engine.",
+        ])
 
     return "\n".join(
         lines
@@ -132,14 +211,57 @@ def make_response_proposal_node(
             )
         )
 
-        proposal = proposer(
-            context
-        )
+        planning_evidence, _ = _select_planning_evidence(state)
+        planning_state = dict(state)
+        planning_state["evidence_records"] = planning_evidence
 
-        validate_response_proposal(
-            proposal=proposal,
-            state=state,
-        )
+        for attempt in range(2):
+            prompt = context
+
+            if attempt:
+                prompt += (
+                    "\\n\\nCORRECTION REQUIRED: Your previous response "
+                    "failed deterministic action validation. "
+                    "For block_ip, target_type must be ip and "
+                    "duration_minutes MUST be an INTEGER from 1 to 1440. "
+                    "For temporary SSH containment, propose "
+                    "duration_minutes=5 when justified by evidence. "
+                    "Never use null for a block_ip duration. "
+                    "Use only exact supplied evidence IDs. "
+                    "Never invent targets or propose credential resets "
+                    "solely because SSH authentication failed. "
+                    "Return actions=[] if no valid action is justified."
+                )
+
+            try:
+                proposal = proposer(prompt)
+
+                validate_response_proposal(
+                    proposal=proposal,
+                    state=planning_state,
+                )
+
+                validate_response_proposal(
+                    proposal=proposal,
+                    state=state,
+                )
+
+            except (ValueError, OutputParserException):
+                if attempt == 0:
+                    continue
+
+                return {
+                    "response_proposal": StructuredResponseProposal(
+                        summary=(
+                            "AI response failed deterministic validation "
+                            "after correction; analyst review required."
+                        ),
+                        actions=[],
+                    ),
+                    "status": "response_proposal_blocked",
+                }
+
+            break
 
         return {
             "response_proposal": proposal,

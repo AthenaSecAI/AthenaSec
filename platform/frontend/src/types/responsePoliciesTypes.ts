@@ -8,7 +8,7 @@ import type { ApproverRole } from './policyTypes'
   block_ip_permanent).
 */
 
-// Automatic runs on its own; Needs approval waits for a person. A Tier 2 action is never Automatic.
+// Automatic means policy-eligible execution; IP blocks outside automatic safety limits still require approval.
 export type PolicyMode = 'Automatic' | 'Needs approval'
 
 // The limits of a Tier 2 action. Every one is capped by the PDF (POLICY_CAPS in agentPolicyData.ts).
@@ -25,6 +25,7 @@ export type ApprovalLimits = {
 
 export type WhitelistEntry = {
   action: string
+  enabled?: boolean
   mode: PolicyMode
   // Tier 2 entries only
   limits?: ApprovalLimits
@@ -32,6 +33,7 @@ export type WhitelistEntry = {
 
 export type BlacklistEntry = {
   action: string
+  enabled?: boolean
   // From the security policy: locked, cannot be removed here
   required: boolean
 }
@@ -39,6 +41,7 @@ export type BlacklistEntry = {
 export type ProtectedTarget = {
   // An IP, a CIDR range or a host name (matched without regard to case)
   value: string
+  enabled?: boolean
   label: string
   required: boolean
 }
@@ -50,6 +53,7 @@ export type ResponsePolicy = {
   blacklist: BlacklistEntry[]
   neverBlock: ProtectedTarget[]
   neverIsolate: ProtectedTarget[]
+  authorizedBlockTargets?: string[] | null
 }
 
 // Where an action stands in a policy

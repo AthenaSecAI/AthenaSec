@@ -472,3 +472,88 @@ def test_shadow_mode_skips_cortex_without_runtime_components():
         )
         == []
     )
+
+
+def test_existing_other_containment_prevents_duplicate_dispatch(monkeypatch):
+    expiry_store = InMemoryContainmentExpiryStore()
+    executor = FakeExecutor()
+
+    monkeypatch.setattr(
+        expiry_store,
+        "has_other_unresolved_containment",
+        lambda **kwargs: True,
+    )
+
+    result = process_structured_response_action(
+        store=InMemoryIncidentResponseStore(),
+        proposed_action=make_action(),
+        policy_decision=make_policy(),
+        executor=executor,
+        verifier=FakeVerifier(),
+        rollback_executor=FakeRollbackExecutor(),
+        containment_expiry_store=expiry_store,
+        autonomous_response_enabled=True,
+        now=BASE_TIME,
+    )
+
+    assert result.outcome == "blocked"
+    assert executor.calls == []
+    assert result.incident_case is not None
+
+
+def test_shared_expiry_store_prevents_overlapping_blocks():
+    store = InMemoryIncidentResponseStore()
+    expiry_store = InMemoryContainmentExpiryStore()
+    executor = FakeExecutor()
+
+    kwargs = dict(
+        store=store,
+        containment_expiry_store=expiry_store,
+        executor=executor,
+        verifier=FakeVerifier(),
+        rollback_executor=FakeRollbackExecutor(),
+        autonomous_response_enabled=True,
+        now=BASE_TIME,
+    )
+
+    first = process_structured_response_action(
+        proposed_action=make_action(),
+        policy_decision=make_policy(),
+        **kwargs,
+    )
+
+    assert first.outcome == "verified"
+    assert first.expiry is not None
+
+    # Replaying the identical action must not dispatch twice.
+    replay = process_structured_response_action(
+        proposed_action=make_action(),
+        policy_decision=make_policy(),
+        **kwargs,
+    )
+
+    assert replay.outcome == "verified"
+    assert len(executor.calls) == 1
+
+    # A different incident targeting the same IP must not overlap.
+    second_action = make_action().model_copy(update={
+        "proposed_action_id": "PACT-OVERLAP-002",
+        "incident_id": "INC-OVERLAP-002",
+        "investigation_id": "INV-OVERLAP-002",
+    })
+
+    second_policy = make_policy().model_copy(update={
+        "decision_id": "PDEC-OVERLAP-002",
+        "proposed_action_id": "PACT-OVERLAP-002",
+        "incident_id": "INC-OVERLAP-002",
+    })
+
+    second = process_structured_response_action(
+        proposed_action=second_action,
+        policy_decision=second_policy,
+        **kwargs,
+    )
+
+    assert second.outcome == "blocked"
+    assert second.incident_case is not None
+    assert len(executor.calls) == 1

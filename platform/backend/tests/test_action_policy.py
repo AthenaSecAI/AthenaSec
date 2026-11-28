@@ -78,17 +78,18 @@ def test_prohibited_actions_cannot_be_whitelisted_or_removed():
 def test_approval_actions_cannot_be_automatic_or_exceed_their_caps():
     data = default_action_policy().model_dump()
     block = entry(data, "block_ip")
-    block["mode"] = "automatic"
-    block["limits"].update(max_minutes=2000, window_minutes=60, min_risk=10)
+    block["mode"] = "approval"
     isolate = entry(data, "isolate_host")
+    isolate["mode"] = "automatic"
+    block["limits"].update(max_minutes=2000, window_minutes=60, min_risk=10)
     isolate["limits"]["approver"] = "soc_analyst"
 
     problems = problems_for(data)
 
-    assert "block_ip always needs a person's approval; it cannot be automatic." in problems
+    assert "isolate_host always needs a person's approval; it cannot be automatic." in problems
     assert "block_ip may last at most 1440 minutes." in problems
     assert "block_ip: the time to decide may be at most 15 minutes." in problems
-    assert "block_ip: the minimum risk may not be lower than 70." in problems
+    assert "block_ip: the minimum risk may not be lower than 50." in problems
     assert "isolate_host must be approved by a soc_lead or higher." in problems
 
 
@@ -105,14 +106,37 @@ def test_unknown_duplicate_and_conflicting_entries_are_rejected():
     assert "create_ticket cannot be on both the whitelist and the blacklist." in problems
 
 
-def test_required_internal_ranges_stay_and_targets_must_be_well_formed():
+def test_required_infrastructure_stays_and_targets_must_be_well_formed(monkeypatch):
+    monkeypatch.setenv("ATHENASEC_REQUIRED_NEVER_BLOCK", "192.0.2.254/32")
     data = default_action_policy().model_dump()
-    data["never_block"] = [t for t in data["never_block"] if t["value"] != "10.0.0.0/8"]
-    data["never_isolate"] = [{"value": "not a host!", "label": "", "required": False}]
+
+    private = next(
+        t for t in data["never_block"]
+        if t["value"] == "10.0.0.0/8"
+    )
+    assert private["enabled"] is True
+    assert private["required"] is False
+
+    # Broad private exclusions remain administrator-editable.
+    data["never_block"] = [
+        t for t in data["never_block"]
+        if t["value"] != "10.0.0.0/8"
+    ]
+    assert problems_for(data) == []
+
+    # Mandatory infrastructure protections cannot be removed.
+    data["never_block"] = [
+        t for t in data["never_block"]
+        if t["value"] not in {"127.0.0.0/8", "192.0.2.254/32"}
+    ]
+    data["never_isolate"] = [
+        {"value": "not a host!", "label": "", "required": False}
+    ]
 
     problems = problems_for(data)
 
-    assert "10.0.0.0/8 is a required protected range and cannot be removed." in problems
+    assert "127.0.0.0/8 is a required protected range and cannot be removed." in problems
+    assert "192.0.2.254/32 is a required protected range and cannot be removed." in problems
     assert "not a host! on never_isolate is not an IP address, CIDR range or host name." in problems
 
 
@@ -322,7 +346,7 @@ def test_invalid_policy_is_rejected_with_reasons_and_not_stored():
     response = h.put(ActionPolicyContent.model_validate(data))
 
     assert response.status_code == 422
-    assert "block_ip always needs a person's approval; it cannot be automatic." in (
+    assert "Automatic block_ip requires explicit authorized enforcement scopes." in (
         response.json()["detail"])
     assert h.store.get_current() is None
 
@@ -372,7 +396,9 @@ def test_graph_reads_the_policy_once_and_holds_back_a_block_below_its_minimum_ri
 
     def provider():
         calls.append(1)
-        return default_action_policy()
+        data = default_action_policy().model_dump()
+        entry(data, "block_ip")["limits"]["min_risk"] = 70
+        return ActionPolicyContent.model_validate(data)
 
     result = run_graph(provider)
     decision = result["action_policy_decisions"][0]
@@ -410,3 +436,30 @@ def test_graph_denies_block_ip_once_the_admin_blacklists_it():
 
     assert result["action_policy_decisions"][0].policy_id == "POL-ADMIN-BLACKLIST"
     assert result["approval_requests"] == []
+
+
+def test_admin_publish_configurable_scoped_ip_policy(monkeypatch):
+    monkeypatch.delenv("ATHENASEC_CORTEX_BOUND_TEST_TARGET", raising=False)
+    h = Harness()
+    initial = default_action_policy().model_dump()
+    initial["authorized_block_targets"] = ["203.0.113.10"]
+    entry(initial, "block_ip")["limits"]["min_risk"] = 70
+    assert h.put(ActionPolicyContent.model_validate(initial)).status_code == 200
+    updated = h.client.get("/api/v1/policies/actions").json()
+    content = ActionPolicyContent.model_validate({k: updated[k] for k in ActionPolicyContent.model_fields})
+    data = content.model_dump()
+    entry(data, "block_ip")["mode"] = "automatic"
+    entry(data, "block_ip")["limits"].update(min_risk=50, default_minutes=5)
+    saved = h.put(ActionPolicyContent.model_validate(data), base=1, reason="Bounded IP containment")
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["version"] == 2
+    reloaded = h.client.get("/api/v1/policies/actions").json()
+    assert entry(reloaded, "block_ip")["mode"] == "automatic"
+    assert entry(reloaded, "block_ip")["limits"]["min_risk"] == 50
+    assert reloaded["authorized_block_targets"] == ["203.0.113.10"]
+    active = current_or_default(h.store)
+    assert decide(make_action(duration_minutes=5), admin=active, incident_risk=55).outcome == "AUTO_ALLOWED"
+    assert decide(make_action(duration_minutes=6), admin=active, incident_risk=55).outcome == "APPROVAL_REQUIRED"
+    assert decide(make_action(duration_minutes=5), admin=active, incident_risk=49).outcome == "NOT_ALLOWED"
+    assert h.audit.list_events()[-1].event_type == "action_policy_updated"
+    assert h.put(ActionPolicyContent.model_validate(data), base=1).status_code == 409

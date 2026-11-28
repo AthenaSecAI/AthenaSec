@@ -1,5 +1,6 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { api } from '../api/client'
 
 import {
   ACTION_CATALOGUE,
@@ -20,15 +21,86 @@ import type {
   ResponsePolicy,
 } from '../types/responsePoliciesTypes'
 
+const RESPONSE_MODES = [
+  { value: 'SUPERVISED', label: 'Supervised' },
+  { value: 'AUTONOMOUS', label: 'Autonomous' },
+] as const
+
+type ResponseMode = typeof RESPONSE_MODES[number]['value']
+type RuntimeModeStatus = { response_mode: ResponseMode | 'SHADOW' }
+
+function ResponseModeControl() {
+  const [mode, setMode] = useState<RuntimeModeStatus['response_mode'] | null>(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void api<RuntimeModeStatus>('/runtime/status', { signal: controller.signal })
+      .then((status) => setMode(status.response_mode))
+      .catch((failure: Error) => {
+        if (!controller.signal.aborted) setError(failure.message)
+      })
+    return () => controller.abort()
+  }, [])
+
+  async function changeMode(response_mode: ResponseMode) {
+    setPending(true)
+    setError('')
+    try {
+      const status = await api<RuntimeModeStatus>('/runtime/control/mode', {
+        method: 'PUT',
+        body: { response_mode },
+      })
+      setMode(status.response_mode)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not save the response mode.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="perm-row">
+        <div className="perm-name">
+          <strong>Response mode</strong>
+          <span className="catalogue-does">Actions that require approval stay subject to approval in either mode.</span>
+        </div>
+        <div className="segmented" role="group" aria-label="Response mode" aria-busy={pending}>
+          {RESPONSE_MODES.map(({ value, label }) => (
+            <button key={value} type="button" className="segmented-option"
+              aria-pressed={mode === value} disabled={pending || mode === null || mode === value}
+              onClick={() => void changeMode(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mode === 'SHADOW' && <p className="sub" role="status">Current mode is Shadow.</p>}
+      {error && <p className="approval-message perm-error" role="alert">{error}</p>}
+    </>
+  )
+}
+
 type TargetKind = 'block' | 'isolate'
 
 type Errors = Record<string, string>
 
 const MODES: PolicyMode[] = ['Automatic', 'Needs approval']
+const APPROVAL_REASON: Record<Tier2ActionName, string> = {
+  block_ip: 'Blocking an IP changes network access.',
+  isolate_host: 'Isolation changes an endpoint’s network access.',
+  lock_account: 'Locking an account disables sign-in until authorized restoration.',
+  suspend_user_session: 'Suspension interrupts a user’s access.',
+  kill_process: 'Termination stops a running process.',
+  quarantine_file: 'Quarantine restricts access to a file.',
+  reset_password: 'A password reset changes account access.',
+}
 
 const TARGET_LISTS = {
   block: { key: 'neverBlock', title: 'Never block', field: 'Address or range', hint: 'An IP address or a range, such as 198.51.100.0/24' },
-  isolate: { key: 'neverIsolate', title: 'Never isolate', field: 'Host name', hint: 'A host name, such as siem-02 (capitals do not matter)' },
+  isolate: { key: 'neverIsolate', title: 'Never isolate', field: 'Host name, address or range', hint: 'A host name, IPv4 or IPv6 address, or CIDR range' },
 } as const
 
 const rowOf = (key: string) => ACTION_CATALOGUE.find((row) => row.key === key) as CatalogueRow
@@ -150,7 +222,9 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [adding, setAdding] = useState<TargetKind | null>(null)
+  const [editValue, setEditValue] = useState<string | null>(null)
   const [addValue, setAddValue] = useState('')
+  const [changeReason, setChangeReason] = useState('')
   const [addError, setAddError] = useState('')
   const statusId = useId()
 
@@ -162,13 +236,27 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
   const blacklisted = new Set(draft.blacklist.map((entry) => entry.action))
   const unlisted = ACTION_CATALOGUE.filter((row) => row.tier !== 3 && !whitelisted.has(row.key) && !blacklisted.has(row.key))
 
-  // "Whitelisted, needs approval" counts the entries that need approval (Tier 2 only: Tier 1 stays Automatic for now)
-  const automaticCount = draft.whitelist.filter((entry) => entry.mode === 'Automatic').length
-  const approvalCount = draft.whitelist.length - automaticCount
+  const activeWhitelist = draft.whitelist.filter((entry) => entry.enabled !== false)
+  const automaticCount = activeWhitelist.filter((entry) => entry.mode === 'Automatic').length
+  const approvalCount = activeWhitelist.length - automaticCount
 
   function edit(change: (next: ResponsePolicy) => void) {
     editDraft(change)
     setMessage('')
+  }
+
+  function toggleEntry(list: 'whitelist' | 'blacklist', action: string) {
+    edit((next) => {
+      const entry = next[list].find((item) => item.action === action)
+      if (entry && !('required' in entry && entry.required)) entry.enabled = entry.enabled === false
+    })
+  }
+
+  function toggleTarget(kind: TargetKind, value: string) {
+    edit((next) => {
+      const entry = next[TARGET_LISTS[kind].key].find((item) => item.value === value)
+      if (entry && !entry.required) entry.enabled = entry.enabled === false
+    })
   }
 
   function setMode(action: string, mode: PolicyMode) {
@@ -177,6 +265,9 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
 
       if (entry) {
         entry.mode = mode
+        if (action === 'block_ip' && mode === 'Automatic' && entry.limits) {
+          entry.limits.defaultMinutes = Math.min(entry.limits.defaultMinutes ?? 5, entry.limits.maxMinutes ?? 5, 5)
+        }
       }
     })
   }
@@ -235,9 +326,11 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
     })
   }
 
-  function startAdding(kind: TargetKind) {
-    setAdding(adding === kind ? null : kind)
-    setAddValue('')
+  function startAdding(kind: TargetKind, value: string | null = null) {
+    const closing = adding === kind && editValue === value
+    setAdding(closing ? null : kind)
+    setEditValue(closing ? null : value)
+    setAddValue(closing ? '' : value ?? '')
     setAddError('')
   }
 
@@ -245,7 +338,7 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
     event.preventDefault()
 
     const list = draft[TARGET_LISTS[kind].key]
-    const problem = protectedTargetRefusal(kind, addValue, list)
+    const problem = protectedTargetRefusal(kind, addValue, list.filter((target) => target.value !== editValue))
 
     if (problem) {
       setAddError(problem)
@@ -255,9 +348,13 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
     const value = addValue.trim()
 
     edit((next) => {
-      next[TARGET_LISTS[kind].key].push({ value, label: 'Added by an administrator', required: false })
+      const targets = next[TARGET_LISTS[kind].key]
+      const target = targets.find((entry) => entry.value === editValue && !entry.required)
+      if (target) target.value = value
+      else if (editValue === null) targets.push({ value, label: 'Added by an administrator', required: false })
     })
     setAdding(null)
+    setEditValue(null)
     setAddValue('')
     setAddError('')
   }
@@ -267,6 +364,8 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
     setErrors({})
     setMessage('')
     setAdding(null)
+    setEditValue(null)
+    setChangeReason('')
     setAddError('')
   }
 
@@ -299,9 +398,14 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
       return
     }
 
+    if (!changeReason.trim()) {
+      setMessage('Enter a reason for the policy change.')
+      return
+    }
+
     setSaving(true)
     setMessage(dirty > 0 ? 'Saving…' : '')
-    const refusal = await saveResponsePolicy(draft)
+    const refusal = await saveResponsePolicy(draft, changeReason.trim())
     setSaving(false)
 
     if (refusal) {
@@ -309,6 +413,7 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
       return
     }
 
+    setChangeReason('')
     setMessage(dirty > 0 ? 'Saved. The change is in the audit log.' : 'Nothing to save.')
   }
 
@@ -337,6 +442,14 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
         <div className="notice" role="alert" data-field="policyLoadError">
           The action policy could not be loaded from the AthenaSec backend: {loadError}
         </div>
+      )}
+
+      {dirty > 0 && (
+        <label className="form-label">
+          Reason for the policy change
+          <input className="field-input" value={changeReason} maxLength={500}
+            onChange={(event) => setChangeReason(event.target.value)} />
+        </label>
       )}
 
       {message && (
@@ -373,9 +486,9 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
             <h2 id="whitelistTitle">Whitelist</h2>
             <span className="pill info">Agent may use</span>
           </div>
+          <ResponseModeControl />
           <p className="sub">
-            For each action, choose whether the agent can run it on its own or must get a person&rsquo;s approval first.
-            Needs approval: available later for Tier 1 actions.
+            Capture telemetry and scoped, short IP blocks support automatic mode. Other Tier 2 actions require approval.
           </p>
 
           <ul className="perm-rows">
@@ -397,12 +510,15 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
                       <span className="catalogue-does">{row.does}</span>
                     </div>
 
-                    <div className="segmented" role="group" aria-label={`${entry.action}: how it runs`}>
+                    <div className="segmented" role="group" aria-label={`${entry.action}: how it runs`}
+                      aria-describedby={tier2 ? `required-approval-${entry.action}` : undefined}>
                       {MODES.map((mode) => {
-                        const locked = tier2 ? mode === 'Automatic' : mode === 'Needs approval'
+                        const locked = tier2
+                          ? mode === 'Automatic' && entry.action !== 'block_ip'
+                          : entry.action !== 'capture_telemetry' && mode === 'Needs approval'
                         const reason = tier2
-                          ? 'Automatic: a Tier 2 action always needs a person to approve it'
-                          : 'Needs approval: available later'
+                          ? APPROVAL_REASON[name]
+                          : 'This action has no approval workflow'
 
                         return (
                           <button
@@ -423,6 +539,10 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
                     </div>
 
                     <div className="perm-buttons">
+                      <button className="btn small" type="button" onClick={() => toggleEntry('whitelist', entry.action)}
+                        aria-label={`${entry.enabled === false ? 'Enable' : 'Disable'} ${entry.action} on the whitelist`}>
+                        {entry.enabled === false ? 'Enable' : 'Disable'}
+                      </button>
                       {tier2 && (
                         <IconButton
                           icon="limits"
@@ -441,14 +561,17 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
                       <IconButton icon="remove" label={`Remove ${entry.action} from the whitelist`} tip="Remove from whitelist" onClick={() => removeFromWhitelist(entry.action)} />
                     </div>
                   </div>
+                  {tier2 && <p className="sub" id={`required-approval-${entry.action}`}>
+                    {entry.action === 'block_ip' && entry.mode === 'Automatic' ? 'Verified, scoped blocks of up to 5 minutes with action risk below 25 may run automatically. Other eligible blocks require approval.' : `${APPROVAL_REASON[name]} Approval is required.`}
+                  </p>}
 
                   {tier2 && limits && cap && expanded && (
                     <div className="perm-limits" id={`limits-${entry.action}`} role="group" aria-label={`Approval limits for ${entry.action}`}>
-                      <p className="perm-limits-title">Approval limits</p>
+                      <p className="perm-limits-title">{entry.action === 'block_ip' && entry.mode === 'Automatic' ? 'Response limits' : 'Approval limits'}</p>
                       <div className="perm-limit-grid">
                         {cap.maxMinutes !== undefined && (
                           <>
-                            <LimitControl id={fieldId('defaultMinutes')} label="Default duration (minutes)" cap="At most the longest allowed" error={fieldError('defaultMinutes')}>
+                            <LimitControl id={fieldId('defaultMinutes')} label="Default duration (minutes)" cap={entry.action === 'block_ip' && entry.mode === 'Automatic' ? 'At most 5 minutes' : 'At most the longest allowed'} error={fieldError('defaultMinutes')}>
                               {(describedBy) => (
                                 <input
                                   className="field-input"
@@ -527,7 +650,7 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
                               name={fieldId('minRisk')}
                               autoComplete="off"
                               type="number"
-                              min="0"
+                              min={cap.minRisk}
                               max="100"
                               value={numberText(limits.minRisk)}
                               aria-invalid={fieldError('minRisk') ? true : undefined}
@@ -572,7 +695,13 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
                         Required
                       </span>
                     ) : (
-                      <IconButton icon="remove" label={`Remove ${entry.action} from the blacklist`} tip="Remove from blacklist" onClick={() => removeFromBlacklist(entry.action)} />
+                      <>
+                        <button className="btn small" type="button" onClick={() => toggleEntry('blacklist', entry.action)}
+                          aria-label={`${entry.enabled === false ? 'Enable' : 'Disable'} ${entry.action} on the blacklist`}>
+                          {entry.enabled === false ? 'Enable' : 'Disable'}
+                        </button>
+                        <IconButton icon="remove" label={`Remove ${entry.action} from the blacklist`} tip="Remove from blacklist" onClick={() => removeFromBlacklist(entry.action)} />
+                      </>
                     )}
                   </div>
                 </li>
@@ -619,14 +748,41 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
       </section>
 
       <div className="perm-lower">
+        <section className="card perm-card" aria-labelledby="enforcementScopesTitle">
+          <h2 id="enforcementScopesTitle">Authorized IP enforcement scopes</h2>
+          <p className="sub">Set the policy scopes for temporary blocking. The installed enforcement binding, protected targets, and approval requirements still apply.</p>
+          <label className="check-row">
+            <input type="checkbox" checked={draft.authorizedBlockTargets != null}
+              disabled={!loaded}
+              onChange={(event) => {
+                const restricted = event.currentTarget.checked
+                edit((next) => { next.authorizedBlockTargets = restricted ? [] : null })
+              }} />
+            Restrict temporary IP blocks to these scopes
+          </label>
+          {draft.authorizedBlockTargets != null && (
+            <label className="form-label">
+              One IPv4 address, IPv6 address, or CIDR per line
+              <textarea className="textarea-input mono"
+                value={draft.authorizedBlockTargets.join('\n')}
+                onChange={(event) => {
+                  const scopes = event.currentTarget.value.split('\n')
+                  edit((next) => { next.authorizedBlockTargets = scopes })
+                }} />
+              <span className="sub">An empty scope list blocks all new requests to block an IP.</span>
+            </label>
+          )}
+        </section>
         <section className="card perm-card" aria-labelledby="protectedTitle" data-list="protected">
           <h2 id="protectedTitle">Protected targets</h2>
-          <p className="sub">Even a whitelisted action can never be used against these.</p>
+          <p className="sub">The backend enforces mandatory infrastructure and loopback protections. You can add, edit, disable, or remove administrator protections.</p>
 
           <div className="perm-targets">
             {(['block', 'isolate'] as const).map((kind) => {
               const spec = TARGET_LISTS[kind]
               const list: ProtectedTarget[] = draft[spec.key]
+              const required = list.filter((entry) => entry.required)
+              const configurable = list.filter((entry) => !entry.required)
               const formId = `add-${kind}`
 
               return (
@@ -641,7 +797,7 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
                   {adding === kind && (
                     <form className="perm-add" id={formId} onSubmit={(event) => submitTarget(event, kind)} noValidate>
                       <label className="form-label" htmlFor={`${formId}-value`}>
-                        {spec.field}
+                        {editValue === null ? spec.field : `New value for ${editValue}`}
                       </label>
                       <input
                         className="field-input mono"
@@ -664,28 +820,46 @@ function PermissionsView({ actionsSlot }: { actionsSlot: HTMLElement | null }) {
                       )}
                       <div className="perm-buttons">
                         <button className="btn small primary" type="submit">
-                          Add
+                          {editValue === null ? 'Add' : 'Apply edit'}
                         </button>
-                        <button className="btn small ghost" type="button" onClick={() => startAdding(kind)}>
+                        <button className="btn small ghost" type="button" onClick={() => { setAdding(null); setEditValue(null) }}>
                           Cancel
                         </button>
                       </div>
                     </form>
                   )}
 
+                  {required.length > 0 && <>
+                    <h4>Mandatory safeguards</h4>
+                    <ul className="perm-rows perm-target-list">
+                      {required.map((target) => (
+                        <li key={target.value} data-record-id={target.value} data-target={target.value} data-required="true">
+                          <div className="perm-row">
+                            <span className="mono perm-target-value">{target.value}</span>
+                            <span className="catalogue-does perm-target-label">
+                              {target.value === '127.0.0.0/8' ? 'Loopback' : target.label}
+                            </span>
+                            <span className="perm-required" data-field="required">Required</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </>}
+                  <h4>Administrator protections</h4>
+                  {configurable.length === 0 && <p className="sub">No administrator protections configured.</p>}
                   <ul className="perm-rows perm-target-list">
-                    {list.map((target) => (
+                    {configurable.map((target) => (
                       <li key={target.value} data-record-id={target.value} data-target={target.value} data-required={target.required}>
                         <div className="perm-row">
                           <span className="mono perm-target-value">{target.value}</span>
                           <span className="catalogue-does perm-target-label">{target.label}</span>
-                          {target.required ? (
-                            <span className="perm-required" data-field="required">
-                              Required
-                            </span>
-                          ) : (
-                            <IconButton icon="remove" label={`Remove ${target.value} from ${spec.title}`} tip={`Remove from ${spec.title}`} onClick={() => removeTarget(kind, target.value)} />
-                          )}
+                          <button className="btn small" type="button" onClick={() => toggleTarget(kind, target.value)}
+                            aria-label={`${target.enabled === false ? 'Enable' : 'Disable'} protection for ${target.value}`}>
+                            {target.enabled === false ? 'Enable' : 'Disable'}
+                          </button>
+                          <button className="btn small" type="button" aria-label={`Edit ${target.value}`}
+                            onClick={() => startAdding(kind, target.value)}>Edit</button>
+                          <IconButton icon="remove" label={`Remove ${target.value} from ${spec.title}`} tip={`Remove from ${spec.title}`} onClick={() => removeTarget(kind, target.value)} />
                         </div>
                       </li>
                     ))}
