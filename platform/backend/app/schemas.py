@@ -734,6 +734,8 @@ class ActionRiskAssessmentRecord(BaseModel):
 
     protected_target: bool
 
+    privileged_target: bool = False
+
     requires_approval: bool
 
     reasons: list[str]
@@ -841,6 +843,7 @@ class ResponseActionRecord(BaseModel):
 
     executor: Literal[
         "cortex",
+        "wazuh",
     ]
 
     status: ResponseActionStatus
@@ -2194,6 +2197,7 @@ class ActionWhitelistEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: str = Field(min_length=1, max_length=64)
+    enabled: bool = True
     mode: ActionPolicyMode
     limits: ActionPolicyLimits | None = None
 
@@ -2202,6 +2206,7 @@ class ActionBlacklistEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: str = Field(min_length=1, max_length=64)
+    enabled: bool = True
     # From the security policy; cannot be removed
     required: bool = False
 
@@ -2212,6 +2217,7 @@ class ActionProtectedTarget(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     value: str = Field(min_length=1, max_length=255)
+    enabled: bool = True
     label: str = Field(default="", max_length=200)
     required: bool = False
 
@@ -2223,6 +2229,7 @@ class ActionPolicyContent(BaseModel):
     blacklist: list[ActionBlacklistEntry] = Field(default_factory=list, max_length=200)
     never_block: list[ActionProtectedTarget] = Field(default_factory=list, max_length=1000)
     never_isolate: list[ActionProtectedTarget] = Field(default_factory=list, max_length=1000)
+    authorized_block_targets: list[str] | None = None
 
 
 class ActionPolicyDocument(ActionPolicyContent):

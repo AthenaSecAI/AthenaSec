@@ -15,6 +15,9 @@ from app.services.containment.containment_expiry_worker import (
     reconcile_expired_containment_claims,
 )
 from app.services.cortex.cortex_config import build_structured_cortex_runtime_from_env
+from app.services.response.wazuh_account_lock import (
+    build_wazuh_account_lock_runtime_from_env,
+)
 from app.services.storage.persistence_config import (
     build_containment_expiry_store_from_env,
     build_incident_response_store_from_env,
@@ -40,7 +43,7 @@ def run_expiry_cycle(
     *, expiry_store, response_store, audit_store: AuditStore,
     runtime_control_store, rollback_executor, verifier,
     target_coordinator, global_enabled, worker_id,
-    clock=lambda: datetime.now(timezone.utc),
+    clock=lambda: datetime.now(timezone.utc), runtimes=None,
 ):
     # Reconcile even if automatic Cortex execution has been disabled.
     stale = reconcile_expired_containment_claims(
@@ -65,6 +68,7 @@ def run_expiry_cycle(
         autonomous_response_enabled=check(),
         can_execute_now=check,
         clock=clock,
+        runtimes=runtimes,
     )
     return {"stale": len(stale), "processed": len(completed)}
 
@@ -90,14 +94,17 @@ def main():
 
     expiry_store = build_containment_expiry_store_from_env()
     response_store = build_incident_response_store_from_env()
-    _, audit_store = build_persistence_stores_from_env()
+    investigation_store, audit_store = build_persistence_stores_from_env()
     control_store = build_runtime_control_store_from_env()
     cortex = build_structured_cortex_runtime_from_env()
+    account_lock = build_wazuh_account_lock_runtime_from_env(
+        response_store=response_store, alert_store=investigation_store,
+    )
 
     enabled = os.getenv("AUTONOMOUS_RESPONSE_ENABLED", "false").strip().lower() in {
         "1", "true", "yes", "on"
     }
-    if enabled and cortex is None:
+    if enabled and cortex is None and account_lock is None:
         raise SystemExit("Cortex structured execution/verification configuration is required.")
 
     coordinator = PostgresTargetOperationCoordinator(dsn)
@@ -113,6 +120,7 @@ def main():
             target_coordinator=coordinator,
             global_enabled=enabled,
             worker_id=worker_id,
+            runtimes={"lock_account": account_lock} if account_lock else None,
         )
         if args.once:
             break

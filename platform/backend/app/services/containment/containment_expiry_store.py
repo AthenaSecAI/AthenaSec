@@ -149,6 +149,13 @@ def _finish_record(
     )
 
 
+def _containment_target(value: str):
+    try:
+        return ipaddress.ip_address(value)
+    except ValueError:
+        return value.strip().lower()
+
+
 class _ExpirySafetyQueries:
     def has_other_unresolved_containment(
         self,
@@ -156,7 +163,7 @@ class _ExpirySafetyQueries:
         expiry_id: str,
         target: str,
     ) -> bool:
-        expected_ip = ipaddress.ip_address(target)
+        expected = _containment_target(target)
 
         for record in self._read_safety_records():
             if record.expiry_id == expiry_id:
@@ -165,11 +172,7 @@ class _ExpirySafetyQueries:
             if record.status == "COMPLETED":
                 continue
 
-            recorded_ip = ipaddress.ip_address(
-                record.target
-            )
-
-            if recorded_ip == expected_ip:
+            if _containment_target(record.target) == expected:
                 return True
 
         return False

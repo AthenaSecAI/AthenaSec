@@ -1,4 +1,5 @@
 import ipaddress
+import os
 from datetime import datetime
 from uuid import (
     NAMESPACE_URL,
@@ -16,6 +17,7 @@ from app.schemas import (
 
 from app.services.policy.action_catalogue import (
     AGENT_ACTION_KEYS,
+    AUTOMATIC_TIER2_ACTIONS,
     TIER2_CAPS,
     block_target_in_scope,
     is_blacklisted,
@@ -38,6 +40,53 @@ SUPPORTED_ACTIONS = {
 MAX_AUTO_BLOCK_DURATION_MINUTES = 240  # legacy path without administrator policy
 SCOPED_AUTO_BLOCK_MAX_MINUTES = 5
 SCOPED_AUTO_BLOCK_MAX_ACTION_RISK = 24
+
+AUTO_LOCK_MIN_RISK = 80
+AUTO_LOCK_MAX_MINUTES = 60
+AUTO_LOCK_PRIVILEGED_MIN_RISK = 90
+AUTO_LOCK_PRIVILEGED_MAX_MINUTES = 30
+AUTO_LOCK_PRIVILEGED_MIN_ALERTS = 2
+
+
+def auto_account_lock_enabled() -> bool:
+    return os.getenv("ATHENASEC_AUTO_ACCOUNT_LOCK_ENABLED", "").strip().lower() == "true"
+
+
+def account_lock_never() -> set[str]:
+    configured = os.getenv("ATHENASEC_ACCOUNT_LOCK_NEVER", "")
+    return {"root", *(name.strip().lower() for name in configured.split(",") if name.strip())}
+
+
+def _auto_account_lock_eligible(
+    *,
+    proposed_action: ProposedActionRecord,
+    action_risk: ActionRiskAssessmentRecord,
+    incident_risk: int | None,
+    incident_classification: str | None,
+    incident_alert_count: int | None,
+) -> bool:
+    duration = _duration_minutes(proposed_action)
+    if (
+        incident_classification != "privilege_misuse"
+        or incident_risk is None
+        or duration is None
+        or proposed_action.target_type != "account"
+        or set(proposed_action.parameters) != {"duration_minutes"}
+        or not proposed_action.reversible
+        or not action_risk.reversible
+        or proposed_action.rollback_action_type != "unlock_account"
+        or proposed_action.rollback_parameters != {}
+        or action_risk.blast_radius != "single"
+    ):
+        return False
+    if action_risk.privileged_target:
+        return (
+            incident_risk >= AUTO_LOCK_PRIVILEGED_MIN_RISK
+            and duration <= AUTO_LOCK_PRIVILEGED_MAX_MINUTES
+            and incident_alert_count is not None
+            and incident_alert_count >= AUTO_LOCK_PRIVILEGED_MIN_ALERTS
+        )
+    return incident_risk >= AUTO_LOCK_MIN_RISK and duration <= AUTO_LOCK_MAX_MINUTES
 
 
 def _decision_id(
@@ -133,6 +182,8 @@ def evaluate_action_policy(
     decided_at: datetime,
     admin_policy: ActionPolicyContent | None = None,
     incident_risk: int | None = None,
+    incident_classification: str | None = None,
+    incident_alert_count: int | None = None,
 ) -> IncidentPolicyDecisionRecord:
     """Decide whether one proposed action may run, must wait for a person, or is denied.
 
@@ -140,7 +191,9 @@ def evaluate_action_policy(
     When given, it is checked first: blacklisted or unlisted actions are denied, and
     approval-mode actions always wait for a person. Automatic actions then go through
     the deterministic checks below. incident_risk is the investigation's risk score,
-    compared with an approval action's minimum risk.
+    compared with an approval action's minimum risk. incident_classification and
+    incident_alert_count feed the automatic account-lock path, which is off unless
+    ATHENASEC_AUTO_ACCOUNT_LOCK_ENABLED=true.
     """
     if (
         action_risk.proposed_action_id
@@ -192,6 +245,20 @@ def evaluate_action_policy(
                 "a protected or allowlisted "
                 "resource."
             ),
+            decided_at=decided_at,
+        )
+
+    if (
+        proposed_action.action_type == "lock_account"
+        and auto_account_lock_enabled()
+        and proposed_action.target.strip().lower() in account_lock_never()
+    ):
+        return _decision(
+            proposed_action=proposed_action,
+            action_risk=action_risk,
+            policy_id="POL-ACCOUNT-LOCK-NEVER",
+            outcome="NOT_ALLOWED",
+            reason="The account is on the never-lock list.",
             decided_at=decided_at,
         )
 
@@ -303,6 +370,29 @@ def evaluate_action_policy(
         proposed_action.action_type
         == "lock_account"
     ):
+        if (
+            admin_policy is not None
+            and auto_account_lock_enabled()
+            and _auto_account_lock_eligible(
+                proposed_action=proposed_action,
+                action_risk=action_risk,
+                incident_risk=incident_risk,
+                incident_classification=incident_classification,
+                incident_alert_count=incident_alert_count,
+            )
+        ):
+            return _decision(
+                proposed_action=proposed_action,
+                action_risk=action_risk,
+                policy_id="POL-ACCOUNT-LOCK-AUTO",
+                outcome="AUTO_ALLOWED",
+                reason=(
+                    "Privilege misuse with a high incident risk; a bounded, "
+                    "reversible account lock is automatically authorized."
+                ),
+                decided_at=decided_at,
+            )
+
         return _decision(
             proposed_action=proposed_action,
             action_risk=action_risk,
@@ -450,7 +540,7 @@ def _apply_admin_policy(
     cap = TIER2_CAPS.get(key)
     if cap is not None and (
         limits is None or limits.min_risk < cap.min_risk
-        or (entry.mode != "approval" and key != "block_ip")
+        or (entry.mode != "approval" and key not in AUTOMATIC_TIER2_ACTIONS)
     ):
         return decide("POL-ADMIN-INVALID-LIMITS", "NOT_ALLOWED", "The action policy violates mandatory limits.")
 

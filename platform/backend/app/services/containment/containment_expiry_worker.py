@@ -5,7 +5,7 @@ from app.services.execution.target_operation_coordinator import (
 )
 
 from datetime import datetime, timedelta, timezone
-from typing import Callable
+from typing import Any, Callable, Mapping
 from uuid import NAMESPACE_URL, uuid5
 
 from app.schemas import (
@@ -35,6 +35,13 @@ def _utc_now():
     return datetime.now(timezone.utc)
 
 
+# action_type: (target_type, rollback_action_type, executor)
+_CONTAINMENT_CONTRACTS = {
+    "block_ip": ("ip", "unblock_ip", "cortex"),
+    "lock_account": ("account", "unlock_account", "wazuh"),
+}
+
+
 def _identity(prefix, value):
     return prefix + str(
         uuid5(NAMESPACE_URL, value)
@@ -59,21 +66,25 @@ def _validate_original_containment(
             "Original containment records missing."
         )
 
+    contract = _CONTAINMENT_CONTRACTS.get(
+        action.action_type
+    )
+
     if (
-        action.incident_id != expiry.incident_id
+        contract is None
+        or action.incident_id != expiry.incident_id
         or action.proposed_action_id
         != response.proposed_action_id
         or response.incident_id != expiry.incident_id
-        or action.action_type != "block_ip"
-        or action.target_type != "ip"
+        or action.target_type != contract[0]
         or action.target != expiry.target
-        or action.rollback_action_type != "unblock_ip"
-        or expiry.rollback_action_type != "unblock_ip"
+        or action.rollback_action_type != contract[1]
+        or expiry.rollback_action_type != contract[1]
         or action.rollback_parameters != {}
         or expiry.rollback_parameters != {}
         or not action.reversible
         or response.status != "completed"
-        or response.executor != "cortex"
+        or response.executor != contract[2]
     ):
         raise ValueError(
             "Original containment identity invalid."
@@ -81,10 +92,11 @@ def _validate_original_containment(
 
     if expiry.target != expiry.target.strip():
         raise ValueError(
-            "Containment expiry IP target invalid."
+            "Containment expiry target invalid."
         )
 
-    ipaddress.ip_address(expiry.target)
+    if action.action_type == "block_ip":
+        ipaddress.ip_address(expiry.target)
 
     duration = action.parameters.get(
         "duration_minutes"
@@ -252,6 +264,7 @@ def process_due_containment_expiries(
     autonomous_response_enabled: bool,
     can_execute_now: Callable[[], bool] | None = None,
     target_coordinator: TargetOperationCoordinator | None = None,
+    runtimes: Mapping[str, Any] | None = None,
     clock: Callable[[], datetime] = _utc_now,
     lease_seconds: int = 120,
     limit: int = 25,
@@ -272,6 +285,7 @@ def process_due_containment_expiries(
         coordination = (
             target_coordinator.hold(expiry.target)
             if target_coordinator is not None
+            and expiry.rollback_action_type == "unblock_ip"
             else nullcontext()
         )
         with coordination:
@@ -286,12 +300,26 @@ def process_due_containment_expiries(
                     )
                 )
 
-                if rollback_executor is None:
+                runtime = (runtimes or {}).get(
+                    action.action_type
+                )
+                action_rollback_executor = (
+                    runtime.rollback_executor
+                    if runtime is not None
+                    else rollback_executor
+                )
+                action_verifier = (
+                    runtime.verifier
+                    if runtime is not None
+                    else verifier
+                )
+
+                if action_rollback_executor is None:
                     raise RuntimeError(
                         "Cortex rollback executor unavailable."
                     )
 
-                if verifier is None:
+                if action_verifier is None:
                     raise RuntimeError(
                         "Cortex read-only verifier unavailable."
                     )
@@ -352,7 +380,7 @@ def process_due_containment_expiries(
                     proposed_action=action,
                     response_action=response,
                     verification=verification,
-                    rollback_executor=rollback_executor,
+                    rollback_executor=action_rollback_executor,
                     now=clock(),
                 )
 
@@ -363,17 +391,30 @@ def process_due_containment_expiries(
 
                 stage = "verification"
 
-                observation = verifier.verify_unblocked(
-                    expiry.target
-                )
+                if action.action_type == "lock_account":
+                    observation = action_verifier.verify_released(
+                        action
+                    )
+                    released = (
+                        observation.status == "SUCCESS"
+                        and observation.details.get("account")
+                        == expiry.target
+                        and observation.details.get("locked")
+                        is False
+                    )
+                else:
+                    observation = action_verifier.verify_unblocked(
+                        expiry.target
+                    )
+                    released = (
+                        observation.status == "SUCCESS"
+                        and observation.details.get("target")
+                        == expiry.target
+                        and observation.details.get("blocked")
+                        is False
+                    )
 
-                if (
-                    observation.status != "SUCCESS"
-                    or observation.details.get("target")
-                    != expiry.target
-                    or observation.details.get("blocked")
-                    is not False
-                ):
+                if not released:
                     raise RuntimeError(
                         "Independent unblock verification failed."
                     )

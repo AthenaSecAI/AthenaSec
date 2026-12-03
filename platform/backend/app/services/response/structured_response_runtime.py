@@ -379,7 +379,7 @@ def process_structured_response_action(
         )
 
     # Prevent overlapping containment while holding the target lock.
-    if proposed_action.action_type == "block_ip" and expiry_required:
+    if proposed_action.action_type in {"block_ip", "lock_account"} and expiry_required:
         from uuid import uuid5, NAMESPACE_URL
 
         authorization = approval_id if approval_id is not None else "AUTO_ALLOWED"

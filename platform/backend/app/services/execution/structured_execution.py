@@ -367,6 +367,12 @@ def execute_structured_action(
     if now is None:
         now = _utc_now()
 
+    executor_name = getattr(
+        executor,
+        "name",
+        "cortex",
+    )
+
     (
         authorization,
         approval,
@@ -500,7 +506,7 @@ def execute_structured_action(
                     approval_id=(
                         resolved_approval_id
                     ),
-                    executor="cortex",
+                    executor=executor_name,
                     status="blocked",
                     created_at=now,
                 )
@@ -565,7 +571,7 @@ def execute_structured_action(
                     approval_id=(
                         resolved_approval_id
                     ),
-                    executor="cortex",
+                    executor=executor_name,
                     status="blocked",
                     created_at=now,
                 )
@@ -649,7 +655,7 @@ def execute_structured_action(
                 approval_id=(
                     resolved_approval_id
                 ),
-                executor="cortex",
+                executor=executor_name,
                 status="blocked",
                 created_at=now,
             )
@@ -707,7 +713,7 @@ def execute_structured_action(
             approval_id=(
                 resolved_approval_id
             ),
-            executor="cortex",
+            executor=executor_name,
             status="started",
             created_at=now,
         )

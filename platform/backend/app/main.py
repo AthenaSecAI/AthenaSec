@@ -219,6 +219,9 @@ from app.services.approvals.approval_resolution import (
 from app.services.response.structured_response_runtime import (
     process_structured_response_action,
 )
+from app.services.response.wazuh_account_lock import (
+    build_wazuh_account_lock_runtime_from_env,
+)
 from app.services.policy.response_mode import (
     normalize_response_mode,
 )
@@ -356,6 +359,7 @@ def create_app(
     structured_action_executor: Any = None,
     structured_action_verifier: Any = None,
     structured_rollback_executor: Any = None,
+    account_lock_runtime: Any = None,
     response_mode: str | None = None,
     operator_control_key: str | None = None,
     runtime_control_store: Any = None,
@@ -801,12 +805,29 @@ def create_app(
         )
     )
 
+    configured_account_lock_runtime = (
+        account_lock_runtime
+        if account_lock_runtime is not None
+        else build_wazuh_account_lock_runtime_from_env(
+            response_store=configured_incident_response_store,
+            alert_store=store,
+        )
+    )
+
+    # block_ip and every other action use the Cortex runtime; lock_account uses Wazuh.
+    structured_runtimes = (
+        {"lock_account": configured_account_lock_runtime}
+        if configured_account_lock_runtime is not None
+        else {}
+    )
+
     structured_runtime_configured = any(
         component is not None
         for component in (
             configured_structured_action_executor,
             configured_structured_action_verifier,
             configured_structured_rollback_executor,
+            configured_account_lock_runtime,
         )
     )
 
@@ -933,6 +954,10 @@ def create_app(
             )
             return StructuredRuntimeOutcome(outcome="pending_verification")
 
+        runtime = structured_runtimes.get(
+            proposed_action.action_type
+        )
+
         outcome = (
             process_structured_response_action(
                 store=(
@@ -945,13 +970,19 @@ def create_app(
                     policy_decision
                 ),
                 executor=(
-                    configured_structured_action_executor
+                    runtime.executor
+                    if runtime is not None
+                    else configured_structured_action_executor
                 ),
                 verifier=(
-                    configured_structured_action_verifier
+                    runtime.verifier
+                    if runtime is not None
+                    else configured_structured_action_verifier
                 ),
                 rollback_executor=(
-                    configured_structured_rollback_executor
+                    runtime.rollback_executor
+                    if runtime is not None
+                    else configured_structured_rollback_executor
                 ),
                 autonomous_response_enabled=(
                     configured_autonomous_response_enabled
@@ -1211,6 +1242,14 @@ def create_app(
             initial_state[
                 "investigation_id"
             ] = investigation_id
+
+            initial_state[
+                "incident_alert_count"
+            ] = len(
+                store.list_incident_alerts(
+                    incident_id
+                )
+            )
 
         if ml_prediction is not None:
             initial_state[
@@ -3509,6 +3548,7 @@ def create_app(
             blacklist=payload.blacklist,
             never_block=payload.never_block,
             never_isolate=payload.never_isolate,
+            authorized_block_targets=payload.authorized_block_targets,
         )
         problems = validate_action_policy(content)
 

@@ -343,6 +343,9 @@ def assess_action_risk(
         protected_target=(
             protected_target
         ),
+        privileged_target=(
+            context.privileged_target
+        ),
         requires_approval=(
             requires_approval
         ),

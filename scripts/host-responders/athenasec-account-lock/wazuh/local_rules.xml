@@ -1,0 +1,16 @@
+<!-- Append to /var/ossec/etc/rules/local_rules.xml on the manager. -->
+<group name="athenasec,account_lock,">
+  <rule id="100950" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="athenasec_account_lock.status" type="pcre2">^(LOCKED|UNLOCKED)$</field>
+    <description>AthenaSec account lock: $(athenasec_account_lock.status) $(athenasec_account_lock.account)</description>
+    <group>athenasec,account_lock,</group>
+  </rule>
+
+  <rule id="100951" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="athenasec_account_lock.status" type="pcre2">^(REFUSED|FAILED)$</field>
+    <description>AthenaSec account lock not applied: $(athenasec_account_lock.status) $(athenasec_account_lock.reason)</description>
+    <group>athenasec,account_lock,</group>
+  </rule>
+</group>

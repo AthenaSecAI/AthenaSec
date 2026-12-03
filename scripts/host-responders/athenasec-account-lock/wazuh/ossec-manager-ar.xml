@@ -1,0 +1,23 @@
+<!--
+  Manager /var/ossec/etc/ossec.conf (inside <ossec_config>).
+
+  The backend calls PUT /active-response with command "!athenasec-account-lock.py".
+  In Wazuh 4.x a command starting with "!" is a custom script run directly on the agent
+  from /var/ossec/active-response/bin, so the <command>/<active-response> blocks below
+  are NOT required for API-triggered runs. They are kept only so the script is a known
+  AR command (and so it is never bound to a rule or location that fires on its own).
+  If you omit them, the API call still works as long as the script exists on the agent.
+-->
+<command>
+  <name>athenasec-account-lock.py</name>
+  <executable>athenasec-account-lock.py</executable>
+  <timeout_allowed>no</timeout_allowed>
+</command>
+
+<!-- No <rules_id>/<rules_group>/<level> on purpose: never fires automatically. -->
+<active-response>
+  <disabled>no</disabled>
+  <command>athenasec-account-lock.py</command>
+  <location>local</location>
+  <rules_id>999999</rules_id>
+</active-response>

@@ -4,8 +4,8 @@ Three tiers (design/agent-action-policy.pdf, mirrored by the website in
 frontend/src/data/agentPolicyData.ts):
 
 - Tier 1: low-risk actions. May run automatically.
-- Tier 2: higher-impact actions. Approval is mandatory except bounded IP blocking, within caps the
-  administrator cannot raise.
+- Tier 2: higher-impact actions. Approval is mandatory except bounded IP blocking and bounded
+  account locking (ATHENASEC_AUTO_ACCOUNT_LOCK_ENABLED), within caps the administrator cannot raise.
 - Tier 3: prohibited. Always blacklisted; the agent has no tool for them.
 
 The administrator's policy picks, for each catalogue action, whether it is whitelisted
@@ -51,12 +51,15 @@ TIER1_ACTIONS = (
 TIER2_CAPS = {
     "block_ip": Tier2Cap(max_minutes=1440, window_minutes=15, approver="soc_analyst", min_risk=50),
     "isolate_host": Tier2Cap(max_minutes=240, window_minutes=15, approver="soc_lead", min_risk=75),
-    "lock_account": Tier2Cap(max_minutes=None, window_minutes=15, approver="soc_lead", min_risk=65),
+    "lock_account": Tier2Cap(max_minutes=60, window_minutes=15, approver="soc_lead", min_risk=65),
     "suspend_user_session": Tier2Cap(max_minutes=60, window_minutes=15, approver="soc_analyst", min_risk=65),
     "kill_process": Tier2Cap(max_minutes=None, window_minutes=15, approver="soc_lead", min_risk=70),
     "quarantine_file": Tier2Cap(max_minutes=None, window_minutes=15, approver="soc_lead", min_risk=65),
     "reset_password": Tier2Cap(max_minutes=None, window_minutes=15, approver="soc_lead", min_risk=70),
 }
+
+# Tier 2 actions an administrator may whitelist as automatic; the engine adds its own limits.
+AUTOMATIC_TIER2_ACTIONS = {"block_ip", "lock_account"}
 
 TIER3_ACTIONS = (
     "block_ip_permanent",
@@ -243,7 +246,7 @@ def validate_action_policy(policy: ActionPolicyContent) -> list[str]:
         if cap is None:
             continue
 
-        if entry.mode != "approval" and entry.action != "block_ip":
+        if entry.mode != "approval" and entry.action not in AUTOMATIC_TIER2_ACTIONS:
             problems.append(f"{entry.action} always needs a person's approval; it cannot be automatic.")
 
         limits = entry.limits

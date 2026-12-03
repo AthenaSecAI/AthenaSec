@@ -140,6 +140,13 @@ def make_action_policy_node(
             else None
         )
 
+        analysis = state.get("analysis")
+        incident_classification = (
+            analysis.classification
+            if analysis is not None
+            else None
+        )
+
         policy_decisions = []
         approval_requests = []
 
@@ -166,6 +173,12 @@ def make_action_policy_node(
                     ),
                     admin_policy=admin_policy,
                     incident_risk=incident_risk,
+                    incident_classification=(
+                        incident_classification
+                    ),
+                    incident_alert_count=state.get(
+                        "incident_alert_count"
+                    ),
                 )
             )
 

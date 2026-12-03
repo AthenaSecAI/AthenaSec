@@ -37,6 +37,13 @@ def create_evidence_provider():
             "must be 'mock' or 'wazuh'."
         )
 
+    provider = WazuhEvidenceProvider(
+        build_wazuh_indexer_client_from_env()
+    )
+    return provider.gather
+
+
+def build_wazuh_indexer_client_from_env() -> WazuhIndexerClient:
     base_url = os.getenv(
         "WAZUH_INDEXER_URL",
     )
@@ -99,13 +106,10 @@ def create_evidence_provider():
 
     # Strict verification is the default. The legacy mode is an explicit
     # existing-lab compatibility exception, NOT production certificate repair.
-    client = WazuhIndexerClient(
+    return WazuhIndexerClient(
         base_url=base_url,
         username=username,
         password=password,
         verify_ssl=ca_bundle if ca_bundle else True,
         legacy_ca_compat=legacy_compat,
     )
-
-    provider = WazuhEvidenceProvider(client)
-    return provider.gather

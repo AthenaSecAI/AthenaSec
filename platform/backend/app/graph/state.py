@@ -93,6 +93,8 @@ class InvestigationState(TypedDict, total=False):
 
     incident_id: str
 
+    incident_alert_count: int
+
     investigation_id: str
 
     proposed_actions: list[
