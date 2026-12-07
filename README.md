@@ -5,6 +5,15 @@ Wazuh detects suspicious activity, the AthenaSec agent investigates each alert a
 proposes a response, a person approves any risky action, and Cortex carries it out.
 Everything the agent and every operator does is written to a tamper-evident audit trail.
 
+## Project Links
+
+- **Live Landing Page:** [AthenaSec](https://athenasecai.github.io/landing/)
+- **Project Poster:**
+
+![AthenaSec Project Poster](assets/Poster%20AthenaSec.jpeg)
+
+---
+
 This README has two parts:
 
 1. [Running the code](#part-1-running-the-code): for developers and markers.
