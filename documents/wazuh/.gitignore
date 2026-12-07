@@ -1,0 +1,376 @@
+
+# ============================================================
+# Environment and local configuration
+# ============================================================
+
+.env
+.env.*
+*.env
+*.env.*
+env.hcl
+
+!.env.example
+!.env.sample
+!.env.template
+!*.env.example
+!*.env.sample
+!*.env.template
+!template.env
+!dot.env.template
+
+*.local.json
+*.local.yaml
+*.local.yml
+*.local.toml
+*.local.conf
+*.local.ini
+*.local.properties
+
+docker-compose.override.yml
+docker-compose.override.yaml
+compose.override.yml
+compose.override.yaml
+compose.local.yml
+compose.local.yaml
+
+# ============================================================
+# Credentials and confidential material
+# ============================================================
+
+auth.json
+credentials.json
+credentials.local.json
+secret.conf
+secrets.conf
+.secrets/
+
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+
+rootca.crt
+cert.pem
+private-keys-v1.d/
+gnupg/
+
+# ============================================================
+# Python dependencies and generated files
+# ============================================================
+
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.venv/
+venv/
+ENV/
+.python-version
+pip-wheel-metadata/
+
+# Python testing and analysis
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+
+# ============================================================
+# JavaScript and TypeScript
+# ============================================================
+
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.next/
+.npm/
+.pnpm-store/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+coverage/
+.nyc_output/
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============================================================
+# Generated testing output
+# ============================================================
+
+.playwright-cli/
+playwright-report/
+playwright/.cache/
+test-results/
+verify-ui-output/
+test-output*.txt
+
+# ============================================================
+# Databases and persistent runtime state
+# ============================================================
+
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+
+*.dump
+*.sql.gz
+*.rdb
+*.aof
+
+# ============================================================
+# Logs and process state
+# ============================================================
+
+*.log
+*.log.*
+*.log.zip
+*.pid
+*.pid.lock
+*.sock
+*.lck
+core.dump
+
+logs/
+runtime-logs/
+crash-reports/
+
+# ============================================================
+# Temporary files and backups
+# ============================================================
+
+*.tmp
+*.temp
+*.bak
+*.bak-*
+*.backup
+*.backup-*
+*.before-*
+*.old
+*.orig
+*.rej
+*.rollback
+*.swp
+*.swo
+*~
+
+.cache/
+.tmp/
+.temp/
+backups/
+rollback/
+
+# ============================================================
+# Generated archives and local working copies
+# ============================================================
+
+*.zip
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+/.athenasec-dev/
+
+.assignment-build*
+.assignment-rollback-*
+.policy-build.*
+
+# ============================================================
+# Historical testing and operational evidence
+# ============================================================
+
+/testing/
+
+# ============================================================
+# AthenaSec backend
+# ============================================================
+
+/platform/backend/var/
+/platform/backend/certs/
+/platform/backend/rollback/
+/platform/backend/compose.local.yaml
+/platform/backend/compose.override.yaml
+/platform/rollback/
+
+/platform/backend/data/*.db
+/platform/backend/data/*.db-journal
+/platform/backend/data/*.db-shm
+/platform/backend/data/*.db-wal
+
+# Generated machine learning artifacts
+/platform/backend/data/models/
+/platform/backend/data/training/behavior_replay_manifest*.jsonl
+/platform/backend/data/training/behavior_replay_manifest*_migration.json
+/platform/backend/data/training/full_120_observed_alerts.jsonl
+/platform/backend/data/training/replay_captures*.jsonl
+
+# ============================================================
+# AthenaSec frontend
+# ============================================================
+
+/platform/frontend/node_modules/
+/platform/frontend/dist/
+/platform/frontend/dist-ssr/
+/platform/frontend/.vite/
+/platform/frontend/.assignment-build.*
+/platform/frontend/.assignment-rollback-*
+/platform/frontend/.policy-build.*
+/platform/frontend/verify-ui-output/
+/platform/frontend/playwright-report/
+/platform/frontend/test-results/
+
+# ============================================================
+# Distribution archives
+# ============================================================
+
+/platform/backend.zip
+/platform/frontend.zip
+/platform/frontend2.zip
+
+# ============================================================
+# Internal deployment documentation
+# ============================================================
+
+/platform/SERVER_RUNBOOK.md
+/platform/backend/docs/athena-release-verification.md
+/platform/backend/docs/postgres-migration-verification.md
+/platform/infrastructure/cortex-clean-test/protected-addresses.txt
+
+# ============================================================
+# Host-specific runtime integrations
+# ============================================================
+
+/scripts/containerd/
+/scripts/endpoint-live-integration/
+
+# ============================================================
+# Root-level runtime configuration
+# ============================================================
+
+/configs/*
+!/configs/bootstrap.php
+!/configs/config.php.template
+!/configs/core.php
+!/configs/routes.php
+
+/files/
+/gnupg/
+/logs/
+/ssl/
+/custom/
+
+# ============================================================
+# MISP production state
+# ============================================================
+
+/scripts/misp-docker/.env
+/scripts/misp-docker/ssl/
+/scripts/misp-docker/configs/
+/scripts/misp-docker/files/
+/scripts/misp-docker/logs/
+/scripts/misp-docker/gnupg/
+/scripts/misp-docker/custom/
+
+/platform/infrastructure/misp-docker/ssl/
+/platform/infrastructure/misp-docker/gnupg/
+/platform/infrastructure/misp-docker/logs/
+/platform/infrastructure/misp-docker/files/
+/platform/infrastructure/misp-docker/custom/
+
+# ============================================================
+# Cortex production state
+# ============================================================
+
+/scripts/strangebee-docker/prod1-cortex/.env
+
+/scripts/strangebee-docker/prod1-cortex/elasticsearch/data/
+/scripts/strangebee-docker/prod1-cortex/elasticsearch/logs/
+
+/scripts/strangebee-docker/prod1-cortex/cortex/cortex-jobs/
+/scripts/strangebee-docker/prod1-cortex/cortex/logs/
+
+/scripts/strangebee-docker/prod1-cortex/cortex/config/secret.conf
+/scripts/strangebee-docker/prod1-cortex/cortex/config/index.conf
+
+/scripts/strangebee-docker/prod1-cortex/cortex/neurons/responders/responders.json
+
+/scripts/strangebee-docker/prod1-cortex/cortex/config/*.before-*
+/scripts/strangebee-docker/prod1-cortex/cortex/neurons/responders/*.before-*
+/scripts/strangebee-docker/prod1-cortex/cortex/neurons/responders/*.backup-*
+/scripts/strangebee-docker/prod1-cortex/cortex/neurons/responders/*.bak
+
+/scripts/strangebee-docker/prod1-cortex/nginx/templates/*.conf
+/scripts/strangebee-docker/prod1-cortex/nginx/certs/*
+/scripts/strangebee-docker/prod1-cortex/certificates/*
+
+!/scripts/strangebee-docker/prod1-cortex/nginx/certs/.gitkeep
+!/scripts/strangebee-docker/prod1-cortex/certificates/.gitkeep
+
+# ============================================================
+# Cortex infrastructure runtime state
+# ============================================================
+
+/platform/infrastructure/strangebee-docker/prod1-cortex/elasticsearch/data/
+/platform/infrastructure/strangebee-docker/prod1-cortex/elasticsearch/logs/
+/platform/infrastructure/strangebee-docker/prod1-cortex/cortex/cortex-jobs/
+/platform/infrastructure/strangebee-docker/prod1-cortex/cortex/logs/
+/platform/infrastructure/strangebee-docker/prod1-cortex/cortex/config/secret.conf
+/platform/infrastructure/strangebee-docker/prod1-cortex/cortex/config/index.conf
+/platform/infrastructure/strangebee-docker/prod1-cortex/cortex/neurons/responders/responders.json
+/platform/infrastructure/strangebee-docker/prod1-cortex/nginx/templates/*.conf
+/platform/infrastructure/strangebee-docker/prod1-cortex/nginx/certs/*
+/platform/infrastructure/strangebee-docker/prod1-cortex/certificates/*
+
+!/platform/infrastructure/strangebee-docker/prod1-cortex/nginx/certs/.gitkeep
+!/platform/infrastructure/strangebee-docker/prod1-cortex/certificates/.gitkeep
+
+# ============================================================
+# Editor configuration
+# ============================================================
+
+.vscode/
+.idea/
+.history/
+*.iml
+*.sublime-workspace
+*.sublime-project
+.project
+.settings/
+.classpath
+
+# ============================================================
+# Operating system files
+# ============================================================
+
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.Trashes
+.Spotlight-V100

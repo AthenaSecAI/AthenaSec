@@ -1,0 +1,5 @@
+<!-- Add inside <ossec_config> in /var/ossec/etc/ossec.conf on each monitored Linux host. -->
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/athenasec/account-lock.json</location>
+</localfile>

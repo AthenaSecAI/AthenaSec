@@ -1,0 +1,19 @@
+[Unit]
+Description=AthenaSec backend (FastAPI)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=athenasec
+Group=athenasec
+WorkingDirectory=/opt/athenasec/platform/backend
+EnvironmentFile=/opt/athenasec/platform/backend/.env
+Environment=PYTHON_DOTENV_DISABLED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONNOUSERSITE=1
+ExecStart=/opt/athenasec/platform/backend/.venv/bin/python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8010
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

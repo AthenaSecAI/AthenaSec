@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+RULE=(
+    -p tcp --dport 22
+    -m conntrack --ctstate NEW
+    -m limit --limit 8/min --limit-burst 12
+    -m comment --comment ATHENASEC_NET
+    -j LOG --log-prefix "ATHENASEC_NET "
+    --log-level 6
+)
+
+case "${1:-}" in
+    start)
+        if ! iptables -C INPUT "${RULE[@]}" 2>/dev/null; then
+            iptables -I INPUT 1 "${RULE[@]}"
+        fi
+        ;;
+    stop)
+        if iptables -C INPUT "${RULE[@]}" 2>/dev/null; then
+            iptables -D INPUT "${RULE[@]}"
+        fi
+        ;;
+    *)
+        exit 2
+        ;;
+esac

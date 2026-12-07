@@ -1,0 +1,83 @@
+[
+  {
+    "name": "AthenaSec_BlockIP",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "description": "block_ip on AthenaSec host-only nftables set",
+    "dataTypeList": [
+      "ip"
+    ],
+    "dockerImage": "athenasec/host-ip-responder:1.0",
+    "baseConfig": "AthenaSec_BlockIP",
+    "configurationItems": [
+      {
+        "name": "auth_token",
+        "description": "Host helper token",
+        "type": "string",
+        "multi": false,
+        "required": true
+      },
+      {
+        "name": "action",
+        "description": "Fixed responder action",
+        "type": "string",
+        "multi": false,
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "AthenaSec_UnblockIP",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "description": "unblock_ip on AthenaSec host-only nftables set",
+    "dataTypeList": [
+      "ip"
+    ],
+    "dockerImage": "athenasec/host-ip-responder:1.0",
+    "baseConfig": "AthenaSec_UnblockIP",
+    "configurationItems": [
+      {
+        "name": "auth_token",
+        "description": "Host helper token",
+        "type": "string",
+        "multi": false,
+        "required": true
+      },
+      {
+        "name": "action",
+        "description": "Fixed responder action",
+        "type": "string",
+        "multi": false,
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "AthenaSec_VerifyBlockIP",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "description": "verify_block_ip on AthenaSec host-only nftables set",
+    "dataTypeList": [
+      "ip"
+    ],
+    "dockerImage": "athenasec/host-ip-responder:1.0",
+    "baseConfig": "AthenaSec_VerifyBlockIP",
+    "configurationItems": [
+      {
+        "name": "auth_token",
+        "description": "Host helper token",
+        "type": "string",
+        "multi": false,
+        "required": true
+      },
+      {
+        "name": "action",
+        "description": "Fixed responder action",
+        "type": "string",
+        "multi": false,
+        "required": true
+      }
+    ]
+  }
+]
