@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore exact expired AthenaSec endpoint obligations
+ConditionPathIsDirectory=/var/lib/athenasec/endpoint/enrolled-recovery
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -E -s -B /usr/local/libexec/athenasec/enrolled-process/enrolled_recovery_worker.py
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+# shadow-utils creates and atomically renames its lock and database in /etc.
+ReadWritePaths=/var/lib/athenasec/endpoint/enrolled-recovery /etc

@@ -1,0 +1,16 @@
+[Unit]
+Description=AthenaSec website (built, served on port 5180)
+After=network-online.target athenasec-backend.service
+Wants=network-online.target
+
+[Service]
+User=athenasec-web
+Group=athenasec-web
+WorkingDirectory=/opt/athenasec/platform/frontend
+Environment=ATHENASEC_BACKEND_URL=http://127.0.0.1:8010
+ExecStart=/usr/bin/node node_modules/vite/bin/vite.js preview --configLoader runner --host 0.0.0.0 --port 5180 --strictPort
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
