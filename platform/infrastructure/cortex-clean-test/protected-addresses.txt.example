@@ -1,0 +1,11 @@
+# Synthetic fixture for clean-test validation. Supply approved deployment entries privately.
+192.0.2.11/32
+192.0.2.12/32
+192.0.2.13/32
+192.0.2.14/32
+192.0.2.15/32
+192.0.2.16/32
+192.0.2.17/32
+192.0.2.18/32
+192.0.2.19/32
+192.0.2.20/32

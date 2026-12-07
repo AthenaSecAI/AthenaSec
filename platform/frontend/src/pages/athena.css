@@ -1,0 +1,29 @@
+.athena-layout {
+  display: grid;
+  grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.athena-history, .athena-chat { padding: 1rem; min-width: 0; }
+.athena-history ul { list-style: none; padding: 0; margin: .75rem 0 0; max-height: 58vh; overflow: auto; }
+.athena-history li + li { margin-top: .35rem; }
+.athena-history li button { width: 100%; justify-content: flex-start; overflow-wrap: anywhere; }
+.athena-history [aria-pressed="true"] { outline: 1px solid currentColor; }
+.athena-toolbar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.athena-toolbar h2 { margin: 0 auto 0 0; overflow-wrap: anywhere; }
+.athena-transcript { min-height: 15rem; max-height: 55vh; overflow: auto; }
+.athena-message { padding: .85rem; border: 1px solid currentColor; border-radius: .6rem; margin: 0 .3rem .75rem 0; overflow-wrap: anywhere; }
+.athena-message.user { margin-left: clamp(.5rem, 8%, 4rem); border-color: var(--accent, #986cf0); }
+.athena-message p { white-space: pre-wrap; }
+.athena-sources { margin: .75rem 0; }
+.athena-sources pre { overflow: auto; max-height: 15rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.athena-composer { display: flex; gap: .75rem; align-items: flex-end; }
+.athena-composer textarea { flex: 1; min-width: 0; resize: vertical; }
+.athena-composer button, .athena-cancel { touch-action: manipulation; }
+.athena-cancel { margin-top: .5rem; }
+
+@media (max-width: 760px) {
+  .athena-layout { grid-template-columns: 1fr; }
+  .athena-history ul { max-height: 9rem; }
+  .athena-composer { flex-direction: column; align-items: stretch; }
+}

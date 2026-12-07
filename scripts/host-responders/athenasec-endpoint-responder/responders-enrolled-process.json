@@ -1,0 +1,170 @@
+[
+  {
+    "name": "AthenaSecObserveEnrolledProcess",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "description": "Read the identity of an exact process on an enrolled Linux endpoint.",
+    "dataTypeList": [
+      "other"
+    ],
+    "baseConfig": "AthenaSecObserveEnrolledProcess",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecTerminateEnrolledProcess",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "description": "Relay an authorized request to terminate an exact observed process.",
+    "dataTypeList": [
+      "other"
+    ],
+    "baseConfig": "AthenaSecTerminateEnrolledProcess",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecVerifyEnrolledProcessTermination",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "description": "Verify resulting state of the exact process instance.",
+    "dataTypeList": [
+      "other"
+    ],
+    "baseConfig": "AthenaSecVerifyEnrolledProcessTermination",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecEnrolledHostIsolation",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations isolate_host, restore_host.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecEnrolledHostIsolation",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecVerifyEnrolledHostIsolation",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations verify_isolated_host, verify_restored_host.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecVerifyEnrolledHostIsolation",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecEnrolledAccount",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations lock_account, unlock_account.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecEnrolledAccount",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecVerifyEnrolledAccount",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations observe_account, verify_account_locked, verify_account_unlocked.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecVerifyEnrolledAccount",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecEnrolledPasswordReset",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations reset_password, finish_password_reset.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecEnrolledPasswordReset",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecVerifyEnrolledPasswordReset",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations verify_password_reset.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecVerifyEnrolledPasswordReset",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecEnrolledSession",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations suspend_user_session, resume_user_session.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecEnrolledSession",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecVerifyEnrolledSession",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations observe_session, verify_suspended_session, verify_resumed_session.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecVerifyEnrolledSession",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecEnrolledFileQuarantine",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations quarantine_file, restore_file.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecEnrolledFileQuarantine",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecVerifyEnrolledFileQuarantine",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations observe_file, verify_quarantine_file, verify_restored_file.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecVerifyEnrolledFileQuarantine",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSecCollectEnrolledEndpointEvidence",
+    "version": "2.0",
+    "author": "AthenaSec",
+    "dataTypeList": [
+      "other"
+    ],
+    "description": "Relay the scoped enrolled endpoint operations get_asset_context, get_logs, capture_telemetry.",
+    "dockerImage": "athenasec/enrolled-process-responder:2.0",
+    "baseConfig": "AthenaSecCollectEnrolledEndpointEvidence",
+    "configurationItems": []
+  }
+]

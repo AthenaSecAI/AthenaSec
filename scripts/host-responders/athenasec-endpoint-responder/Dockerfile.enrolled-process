@@ -1,0 +1,7 @@
+# Build on the approved endpoint responder base with httpx already installed.
+ARG BASE_IMAGE=athenasec/endpoint-responder:dev1
+FROM ${BASE_IMAGE}
+WORKDIR /opt/athenasec
+COPY --chmod=0444 cortex_enrolled_process_worker.py enrolled_operation_catalogue.py ./
+USER 1001:1001
+ENTRYPOINT ["python", "/opt/athenasec/cortex_enrolled_process_worker.py", "/job"]
