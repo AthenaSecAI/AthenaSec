@@ -10,7 +10,7 @@ Everything the agent and every operator does is written to a tamper-evident audi
 - **Live Landing Page:** [AthenaSec](https://athenasecai.github.io/landing/)
 - **Project Poster:**
 
-![AthenaSec Project Poster](assets/Poster%20AthenaSec.jpeg)
+![AthenaSec Project Poster](assets/AthenaSec%20Standee.png)
 
 ---
 
