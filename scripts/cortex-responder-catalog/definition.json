@@ -1,0 +1,122 @@
+[
+  {
+    "name": "AthenaSec_IsolateHost",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "url": "https://github.com/ahmadhalawanii/AthenaSec",
+    "license": "Proprietary",
+    "description": "AthenaSec policy-bound isolate_host endpoint relay. Does not independently verify execution.",
+    "dataTypeList": [
+      "other"
+    ],
+    "baseConfig": "AthenaSecEndpoint",
+    "config": {
+      "service": "isolate_host",
+      "check_tlp": true,
+      "max_tlp": 0,
+      "check_pap": true,
+      "max_pap": 0
+    },
+    "command": "/opt/athenasec/cortex_endpoint_worker.py",
+    "dockerImage": "athenasec/cortex-endpoint-responder:1.0",
+    "registration_required": false,
+    "subscription_required": false,
+    "free_subscription": true
+  },
+  {
+    "name": "AthenaSec_SuspendUserSession",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "url": "https://github.com/ahmadhalawanii/AthenaSec",
+    "license": "Proprietary",
+    "description": "AthenaSec policy-bound suspend_user_session endpoint relay. Does not independently verify execution.",
+    "dataTypeList": [
+      "other"
+    ],
+    "baseConfig": "AthenaSecEndpoint",
+    "config": {
+      "service": "suspend_user_session",
+      "check_tlp": true,
+      "max_tlp": 0,
+      "check_pap": true,
+      "max_pap": 0
+    },
+    "command": "/opt/athenasec/cortex_endpoint_worker.py",
+    "dockerImage": "athenasec/cortex-endpoint-responder:1.0",
+    "registration_required": false,
+    "subscription_required": false,
+    "free_subscription": true
+  },
+  {
+    "name": "AthenaSec_KillProcess",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "url": "https://github.com/ahmadhalawanii/AthenaSec",
+    "license": "Proprietary",
+    "description": "AthenaSec policy-bound kill_process endpoint relay. Does not independently verify execution.",
+    "dataTypeList": [
+      "other"
+    ],
+    "baseConfig": "AthenaSecEndpoint",
+    "config": {
+      "service": "kill_process",
+      "check_tlp": true,
+      "max_tlp": 0,
+      "check_pap": true,
+      "max_pap": 0
+    },
+    "command": "/opt/athenasec/cortex_endpoint_worker.py",
+    "dockerImage": "athenasec/cortex-endpoint-responder:1.0",
+    "registration_required": false,
+    "subscription_required": false,
+    "free_subscription": true
+  },
+  {
+    "name": "AthenaSec_QuarantineFile",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "url": "https://github.com/ahmadhalawanii/AthenaSec",
+    "license": "Proprietary",
+    "description": "AthenaSec policy-bound quarantine_file endpoint relay. Does not independently verify execution.",
+    "dataTypeList": [
+      "other"
+    ],
+    "baseConfig": "AthenaSecEndpoint",
+    "config": {
+      "service": "quarantine_file",
+      "check_tlp": true,
+      "max_tlp": 0,
+      "check_pap": true,
+      "max_pap": 0
+    },
+    "command": "/opt/athenasec/cortex_endpoint_worker.py",
+    "dockerImage": "athenasec/cortex-endpoint-responder:1.0",
+    "registration_required": false,
+    "subscription_required": false,
+    "free_subscription": true
+  },
+  {
+    "name": "AthenaSec_ResetPassword",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "url": "https://github.com/ahmadhalawanii/AthenaSec",
+    "license": "Proprietary",
+    "description": "AthenaSec policy-bound reset_password endpoint relay. Does not independently verify execution.",
+    "dataTypeList": [
+      "other"
+    ],
+    "baseConfig": "AthenaSecEndpoint",
+    "config": {
+      "service": "reset_password",
+      "check_tlp": true,
+      "max_tlp": 0,
+      "check_pap": true,
+      "max_pap": 0
+    },
+    "command": "/opt/athenasec/cortex_endpoint_worker.py",
+    "dockerImage": "athenasec/cortex-endpoint-responder:1.0",
+    "registration_required": false,
+    "subscription_required": false,
+    "free_subscription": true
+  }
+]

@@ -1,0 +1,64 @@
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Testing and coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+test-output*.txt
+
+# Environment configuration
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Runtime state
+/var/
+/certs/
+/rollback/
+*.log
+*.pid
+*.sock
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Local deployment configuration
+/compose.local.yaml
+/compose.override.yaml
+
+# Generated training outputs
+/data/models/
+/data/training/behavior_replay_manifest*.jsonl
+/data/training/behavior_replay_manifest*_migration.json
+/data/training/full_120_observed_alerts.jsonl
+/data/training/replay_captures*.jsonl
+
+# Internal deployment documentation
+/docs/athena-release-verification.md
+/docs/postgres-migration-verification.md
+
+# Temporary files
+*.tmp
+*.bak*
+*.before-*
+*.backup-*
+*.old
+*.orig

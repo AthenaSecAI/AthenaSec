@@ -1,0 +1,10 @@
+[Unit]
+Description=Check enrolled AthenaSec recovery deadlines
+
+[Timer]
+OnBootSec=10s
+OnUnitInactiveSec=15s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target
