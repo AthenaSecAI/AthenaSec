@@ -1,0 +1,62 @@
+[
+  {
+    "name": "AthenaSec_IsolateHost",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "description": "isolate_host endpoint response. Development-only; live execution disabled.",
+    "dataTypeList": [
+      "other"
+    ],
+    "dockerImage": "athenasec/endpoint-responder:dev1",
+    "baseConfig": "AthenaSec_IsolateHost",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSec_SuspendUserSession",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "description": "suspend_user_session endpoint response. Development-only; live execution disabled.",
+    "dataTypeList": [
+      "other"
+    ],
+    "dockerImage": "athenasec/endpoint-responder:dev1",
+    "baseConfig": "AthenaSec_SuspendUserSession",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSec_KillProcess",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "description": "kill_process endpoint response. Development-only; live execution disabled.",
+    "dataTypeList": [
+      "other"
+    ],
+    "dockerImage": "athenasec/endpoint-responder:dev1",
+    "baseConfig": "AthenaSec_KillProcess",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSec_QuarantineFile",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "description": "quarantine_file endpoint response. Development-only; live execution disabled.",
+    "dataTypeList": [
+      "other"
+    ],
+    "dockerImage": "athenasec/endpoint-responder:dev1",
+    "baseConfig": "AthenaSec_QuarantineFile",
+    "configurationItems": []
+  },
+  {
+    "name": "AthenaSec_ResetPassword",
+    "version": "1.0",
+    "author": "AthenaSec",
+    "description": "reset_password endpoint response. Development-only; live execution disabled.",
+    "dataTypeList": [
+      "other"
+    ],
+    "dockerImage": "athenasec/endpoint-responder:dev1",
+    "baseConfig": "AthenaSec_ResetPassword",
+    "configurationItems": []
+  }
+]
